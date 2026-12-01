@@ -8,7 +8,11 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { Request } from 'express';
-import { AppException, type ErrorDetail } from '../errors/app.exception.js';
+import {
+  AppException,
+  type ErrorDetail,
+  type ErrorParamValue,
+} from '../errors/app.exception.js';
 import { ErrorCode, STATUS_TO_ERROR_CODE } from '../errors/error-codes.js';
 
 /** The single error shape every endpoint returns. Documented in Swagger. */
@@ -17,7 +21,7 @@ export interface ErrorResponseBody {
   code: ErrorCode;
   message: string;
   details?: ErrorDetail[];
-  params?: Record<string, string | number | boolean>;
+  params?: Record<string, ErrorParamValue>;
   requestId?: string;
   path: string;
   timestamp: string;

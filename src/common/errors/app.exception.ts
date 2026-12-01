@@ -1,6 +1,10 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { ErrorCode } from './error-codes.js';
 
+/** Values clients may interpolate into translated error messages. */
+export type ErrorParamValue =
+  string | number | boolean | null | readonly string[];
+
 /** One field-level problem, e.g. from request validation. */
 export interface ErrorDetail {
   /** Dot-path of the offending field (`price.amount`), or empty for the whole input. */
@@ -13,7 +17,7 @@ export interface AppExceptionOptions {
   message?: string;
   details?: ErrorDetail[];
   /** Values a client may interpolate into its translated message (e.g. `{ max: 5 }`). */
-  params?: Record<string, string | number | boolean>;
+  params?: Record<string, ErrorParamValue>;
   cause?: unknown;
 }
 

@@ -18,7 +18,7 @@ The launch serves a single neighborhood community (admin-approved membership), b
 | Validation     | Zod 4 through Nest's `StandardSchemaValidationPipe`       |
 | Database       | PostgreSQL 17 + Prisma 7 (Phase 2)                        |
 | Cache / queues | Redis 7 + BullMQ (Phase 2/9)                              |
-| Auth           | Clerk (JWT verification + webhooks) (Phase 3)             |
+| Auth           | Clerk (session JWT verification + webhooks)               |
 | API docs       | OpenAPI via `@nestjs/swagger`, at `/docs`                 |
 | Tests          | Vitest (unit next to code, e2e in `test/`)                |
 | Lint / format  | oxlint (type-aware) + Prettier                            |
@@ -37,15 +37,13 @@ lendloop-backend/
 │  │
 │  ├─ config/                    ✅ env schema (Zod), validated once at startup
 │  ├─ common/                    ✅ framework-level building blocks, no business logic
-│  │  ├─ context/                ✅ AsyncLocalStorage request context (requestId, locale; later user/community)
+│  │  ├─ context/                ✅ AsyncLocalStorage request context (requestId, locale, userId)
 │  │  ├─ errors/                 ✅ ErrorCode catalogue + AppException
 │  │  ├─ i18n/                   ✅ locale resolution (?lang, Accept-Language), translations helpers
 │  │  ├─ filters/                ✅ AllExceptionsFilter → one error shape
 │  │  ├─ middleware/             ✅ request id, access log, request context
 │  │  ├─ pipes/                  ✅ global Zod validation pipe
 │  │  ├─ types/                  ✅ type augmentations (Express Request)
-│  │  ├─ guards/                    auth, roles/permissions, active membership (Phase 3–4)
-│  │  ├─ decorators/                @CurrentUser, @RequirePermission, … (Phase 3)
 │  │  └─ utils/                     money (minor units), pagination (cursor), i18n helpers
 │  │
 │  ├─ infra/                     technical adapters, swappable without touching features
@@ -58,8 +56,8 @@ lendloop-backend/
 │  │
 │  ├─ modules/                   one folder per business capability
 │  │  ├─ health/                 ✅ /health/live, /health/ready (database, Redis, memory)
-│  │  ├─ auth/                      Clerk guard, webhook user sync (Phase 3)
-│  │  ├─ users/                     profile, locale preference (Phase 3)
+│  │  ├─ auth/                   ✅ Clerk token guard, permissions catalog + guard, decorators, Clerk webhook
+│  │  ├─ users/                  ✅ account sync, GET/PATCH /me (profile, saved language, permissions)
 │  │  ├─ communities/               communities, invite codes, membership approval (Phase 4)
 │  │  ├─ categories/  catalog/      category tree, catalog templates, EN/AM translations (Phase 5)
 │  │  ├─ listings/                  Rentals-tab listings, photos, availability, search (Phase 6)
@@ -118,13 +116,35 @@ Roles:
 - **Platform role** on `users.platform_role`: `USER` or `SUPER_ADMIN`.
 - **Community role** on `memberships.role`: `MEMBER`, `MODERATOR` or `ADMIN`.
 
-Roles map to fine-grained permissions in code (Phase 3).
+Roles map to fine-grained permissions in code (see *Authentication and permissions*).
 
 ### Migrations
 
 - `npm run db:migrate -- --name <change>` creates and applies a migration in development. Then run `npm run db:generate`, because Prisma 7 no longer generates the client automatically.
 - `npm run db:deploy` applies pending migrations without prompting. That's what production runs, through the Docker `migrate` target, before the API starts.
 - Hand-written SQL (extensions, CHECK constraints) lives in the same migration files. Never edit a migration that has already been applied anywhere. Add a new one instead.
+
+## Authentication and permissions
+
+**Who you are: Clerk.**
+- Clerk handles sign-up, sign-in, passwords, OTP and social login. We never store credentials.
+- The web and mobile apps send Clerk's short-lived session token as `Authorization: Bearer <token>`.
+- `AuthGuard` is global. Every route requires a valid token unless it's marked `@Public()` (health probes, webhooks).
+- The guard verifies the token: locally when `CLERK_JWT_KEY` is set, otherwise through Clerk's cached JWKS. It then loads the local `users` row. On the very first request it creates that row from Clerk's profile, so sign-up works even before the webhook arrives.
+- Suspended, banned and deleted accounts get 403 with `ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED` or `ACCOUNT_DELETED`.
+
+**Keeping profiles in sync.** `POST /api/v1/webhooks/clerk` handles `user.created`, `user.updated` and `user.deleted`.
+- The Svix signature is verified over the raw body.
+- Stale or out-of-order events are ignored, using `users.identity_synced_at`.
+- Deleted users are anonymized, not removed, because loans and reviews still reference them.
+- Clerk owns email, phone, names and avatar. LendLoop owns display name, bio, saved language and roles. Phone-only accounts are allowed: an account needs an email or a phone (CHECK `users_contact_chk`).
+
+**What you can do: permissions.** `src/modules/auth/permissions.ts` is the single catalog.
+- Routes declare what they need with `@RequirePermissions(Permission.X)`, and the global `PermissionsGuard` enforces it.
+  - `platform.*` permissions belong to `SUPER_ADMIN`.
+  - All other permissions are community-scoped. They're checked against the route's `:communityId` and need an **ACTIVE** membership: `MEMBER` ⊂ `MODERATOR` ⊂ `ADMIN`.
+- `SUPER_ADMIN` can act in any community.
+- `GET /api/v1/me` returns the user's platform permissions and each membership's permissions, so the apps can show or hide UI. The API still enforces every check.
 
 ## Request pipeline
 
@@ -135,7 +155,8 @@ request
   → security headers, CORS
   → body parser (1 MB limit)
   → RequestContextMiddleware  AsyncLocalStorage store + locale (after body parsing on purpose)
-  → guards (auth / permissions, Phase 3+)
+  → AuthGuard                 Clerk token → user (+ saved language if none requested)
+  → PermissionsGuard          @RequirePermissions (platform or :communityId scope)
   → validation pipe (Zod)     → 400 VALIDATION_FAILED with per-field details
   → controller → service
   ↳ any throw → AllExceptionsFilter → standard error body
@@ -159,7 +180,7 @@ request
   ```
   `code` is the contract. Clients translate it into English or Amharic, and `message` is for developers only. Codes may be added, but never renamed. 5xx responses never include internal details.
 - **i18n:**
-  - The language is resolved per request: first `?lang=am`, then `Accept-Language` (set by the header toggle), then the user's saved preference (Phase 3), then `en`. It's echoed in `Content-Language`.
+  - The language is resolved per request: first `?lang=am`, then `Accept-Language` (set by the header toggle), then the signed-in user's saved preference, then `en`. It's echoed in `Content-Language`.
   - The API returns codes, not translated sentences.
   - Admin-managed content (categories, catalog) stores translations in the database.
   - User-generated content is stored as written.
@@ -195,4 +216,8 @@ request
 | UUIDv7 primary keys                          | Time-ordered (good index locality), safe to expose in URLs, generated without a round-trip.      |
 | pg_trgm trigram search                       | Postgres has no Amharic dictionary. Trigrams give typo-tolerant search for Ge'ez script and English alike. |
 | Translations as JSONB (`{ en, am }`)         | Simple, one row per entity, English required as fallback, and new languages don't need schema changes. |
+| Clerk + our own guards, not `@nestjs/authentication` | That package runs its own sign-in, sessions and token signing. Clerk already does that, so we only verify Clerk's tokens. |
+| Clerk webhook verified with Clerk's SDK, not `@nestjs/webhooks` | One receiver doesn't justify the outbox module that `@nestjs/webhooks` requires. Handlers are idempotent instead. |
+| Account created on first request *and* by webhook | Sign-up works locally without exposing a webhook tunnel. The webhook keeps later profile changes in sync. |
+| Permissions in code, roles in the database   | Permission changes ship with code review and tests. Admins only assign roles.                     |
 | `communityId` on all community-owned rows    | Launch with one community, add more without a rewrite.                                            |

@@ -6,24 +6,37 @@ import {
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
+import {
+  AuthTokenVerifier,
+  IdentityProvider,
+} from '../../src/modules/auth/identity/identity.types.js';
+import { fakeIdentityProvider, fakeTokenVerifier } from './fake-auth.js';
 
 /**
  * Boots the real AppModule with the same HTTP setup as production
  * (`configureApp`). Extra controllers/providers can be mounted for tests.
+ * Clerk is replaced by fakes (see fake-auth.ts).
  */
 export async function createTestApp(
   extra: Pick<ModuleMetadata, 'controllers' | 'providers'> = {},
 ): Promise<NestExpressApplication> {
+  // Never call Clerk from tests: tokens and profiles come from fakes.
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
     controllers: extra.controllers ?? [],
     providers: extra.providers ?? [],
-  }).compile();
+  })
+    .overrideProvider(AuthTokenVerifier)
+    .useValue(fakeTokenVerifier)
+    .overrideProvider(IdentityProvider)
+    .useValue(fakeIdentityProvider)
+    .compile();
 
   const app = moduleRef.createNestApplication<NestExpressApplication>(
     new ExpressAdapter(),
     {
       logger: false,
+      rawBody: true,
     },
   );
   configureApp(app, {

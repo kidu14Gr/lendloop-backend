@@ -24,6 +24,24 @@ export const ErrorCode = {
   TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+
+  // Identity & access (Phase 3)
+  /** The account is suspended by an admin. */
+  ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
+  /** The account is permanently banned. */
+  ACCOUNT_BANNED: 'ACCOUNT_BANNED',
+  /** The account was deleted (in Clerk); its data is anonymized. */
+  ACCOUNT_DELETED: 'ACCOUNT_DELETED',
+  /** The sign-in has neither an email nor a phone number. */
+  CONTACT_REQUIRED: 'CONTACT_REQUIRED',
+  /** The email/phone already belongs to another account. */
+  IDENTITY_CONFLICT: 'IDENTITY_CONFLICT',
+  /** Clerk could not be reached while creating the account. Retry later. */
+  IDENTITY_PROVIDER_UNAVAILABLE: 'IDENTITY_PROVIDER_UNAVAILABLE',
+  /** The user is not an active member of the community in the URL. */
+  NOT_COMMUNITY_MEMBER: 'NOT_COMMUNITY_MEMBER',
+  /** A webhook's signature, timestamp or headers are invalid. */
+  WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

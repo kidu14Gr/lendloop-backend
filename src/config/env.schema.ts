@@ -47,6 +47,29 @@ export const envSchema = z.object({
   /** Max Postgres connections per API process. Keep (instances × this) below Postgres max_connections. */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+
+  // ── Clerk (authentication) ──
+  /** Backend API key, used to verify tokens (JWKS) and read user profiles. */
+  CLERK_SECRET_KEY: z
+    .string()
+    .regex(
+      /^sk_(test|live)_/,
+      'must be a Clerk secret key (sk_test_… / sk_live_…)',
+    ),
+  /**
+   * Optional PEM public key ("JWT public key" in the Clerk dashboard). When set,
+   * tokens are verified locally with no network call. `\n` escapes are allowed.
+   */
+  CLERK_JWT_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value?.replace(/\\n/g, '\n') || undefined),
+  /** Origins allowed in the token's `azp` claim (the web app). Empty = not checked. */
+  CLERK_AUTHORIZED_PARTIES: csv.default([]),
+  /** Signing secret of the Clerk webhook endpoint (whsec_…). */
+  CLERK_WEBHOOK_SIGNING_SECRET: z
+    .string()
+    .startsWith('whsec_', 'must be a webhook signing secret (whsec_…)'),
 });
 
 export type Env = z.infer<typeof envSchema>;

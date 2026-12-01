@@ -1,7 +1,11 @@
 import { Injectable, type NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { RequestContext } from '../context/request-context.js';
-import { LOCALE_QUERY_PARAM, resolveLocale } from '../i18n/locale.js';
+import {
+  DEFAULT_LOCALE,
+  LOCALE_QUERY_PARAM,
+  resolveRequestedLocale,
+} from '../i18n/locale.js';
 
 /**
  * Opens the AsyncLocalStorage RequestContext for the rest of the request and
@@ -14,15 +18,24 @@ import { LOCALE_QUERY_PARAM, resolveLocale } from '../i18n/locale.js';
 @Injectable()
 export class RequestContextMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction): void {
-    const locale = resolveLocale({
+    const requested = resolveRequestedLocale({
       query: req.query[LOCALE_QUERY_PARAM],
       acceptLanguage: req.get('accept-language'),
     });
+    // Without an explicit choice, AuthGuard may still switch to the user's saved preference.
+    const locale = requested ?? DEFAULT_LOCALE;
 
     // Responses differ by language: tell clients and caches.
     res.setHeader('Content-Language', locale);
     res.vary('Accept-Language');
 
-    RequestContext.run({ requestId: req.requestId, locale }, () => next());
+    RequestContext.run(
+      {
+        requestId: req.requestId,
+        locale,
+        localeExplicit: requested !== undefined,
+      },
+      () => next(),
+    );
   }
 }

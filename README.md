@@ -55,6 +55,18 @@ npm run start:dev             # API on http://localhost:3000 (watch mode)
 
 E2E tests use a separate `lendloop_test` database, which is created and migrated automatically. They refuse to run against any database whose name doesn't end with `_test`.
 
+## Authentication (Clerk)
+
+1. Create an application at https://dashboard.clerk.com, and copy the **Secret key** into `CLERK_SECRET_KEY`.
+2. Optional but recommended for production: copy **API keys → JWT public key** into `CLERK_JWT_KEY`, so tokens are verified without network calls.
+3. Add a webhook endpoint at `https://<your-api>/api/v1/webhooks/clerk` for `user.created`, `user.updated` and `user.deleted`, and copy its signing secret into `CLERK_WEBHOOK_SIGNING_SECRET`.
+   - The webhook is optional locally: accounts are also created on the first authenticated request.
+   - To receive webhooks locally, expose port 3000 with a tunnel (for example `ngrok http 3000`).
+4. Make yourself a platform super admin after your first sign-in:
+   ```bash
+   docker compose exec postgres psql -U lendloop -c "UPDATE users SET platform_role='SUPER_ADMIN' WHERE email='you@example.com';"
+   ```
+
 ## Running the production image locally
 
 ```bash
@@ -70,7 +82,7 @@ The project is built phase by phase. Each phase is reviewed before the next one 
 
 1. ✅ Project foundation (structure, config, errors, logging, health, Docker, CI)
 2. ✅ Database (Prisma schema, migrations) and i18n base
-3. Identity (Clerk) and roles and permissions
+3. ✅ Identity (Clerk) and roles and permissions
 4. Communities and membership approval
 5. Categories and catalog (EN/AM)
 6. Listings (Rentals tab), photos, search

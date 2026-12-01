@@ -4,12 +4,16 @@ import { type AppLocale, DEFAULT_LOCALE } from '../i18n/locale.js';
 /**
  * Per-request data available anywhere in the call stack (services, loggers,
  * Prisma extensions) without threading it through every function.
- * Later phases add the authenticated user and active community here.
+ * AuthGuard adds the authenticated user id.
  */
 export interface RequestContextStore {
   requestId: string;
-  /** Language resolved for this request (`?lang`, Accept-Language, default). */
+  /** Language resolved for this request (`?lang`, Accept-Language, user preference, default). */
   locale: AppLocale;
+  /** True when the client chose the language (`?lang` / Accept-Language); then the saved preference is not applied. */
+  localeExplicit: boolean;
+  /** Internal id of the authenticated user, set by AuthGuard. */
+  userId?: string;
 }
 
 const storage = new AsyncLocalStorage<RequestContextStore>();
@@ -25,6 +29,10 @@ export const RequestContext = {
 
   get requestId(): string | undefined {
     return storage.getStore()?.requestId;
+  },
+
+  get userId(): string | undefined {
+    return storage.getStore()?.userId;
   },
 
   /** Current request language; `en` outside a request (jobs, scripts). */

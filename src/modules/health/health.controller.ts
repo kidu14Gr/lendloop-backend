@@ -5,6 +5,7 @@ import {
   HealthCheckService,
   MemoryHealthIndicator,
 } from '@nestjs/terminus';
+import { Public } from '../auth/decorators/public.decorator.js';
 import { DatabaseHealthIndicator } from './indicators/database.indicator.js';
 import { RedisHealthIndicator } from './indicators/redis.indicator.js';
 
@@ -16,6 +17,7 @@ const HEAP_LIMIT_BYTES = 512 * 1024 * 1024;
  * `/api/v1` prefix at `/health/*` and never require authentication.
  */
 @ApiTags('health')
+@Public()
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(

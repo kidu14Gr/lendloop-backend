@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { RequestContext } from '../src/common/context/request-context.js';
 import { AppException } from '../src/common/errors/app.exception.js';
 import { ErrorCode } from '../src/common/errors/error-codes.js';
+import { Public } from '../src/modules/auth/decorators/public.decorator.js';
 import { createTestApp } from './utils/create-test-app.js';
 
 const echoSchema = z.object({
@@ -13,6 +14,7 @@ const echoSchema = z.object({
 });
 
 /** Test-only routes that exercise each branch of the global pipeline. */
+@Public()
 @Controller('test-probe')
 class ProbeController {
   @Post('echo')

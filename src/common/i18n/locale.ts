@@ -57,10 +57,25 @@ export function parseAcceptLanguage(
 }
 
 /**
+ * The language the client asked for explicitly (`?lang=` first, then
+ * Accept-Language), or undefined when it expressed no supported preference.
+ */
+export function resolveRequestedLocale(input: {
+  query?: unknown;
+  acceptLanguage?: string | null;
+}): AppLocale | undefined {
+  return (
+    normalizeLocale(
+      typeof input.query === 'string' ? input.query : undefined,
+    ) ?? parseAcceptLanguage(input.acceptLanguage)
+  );
+}
+
+/**
  * Resolution order (first match wins):
  * 1. explicit `?lang=` query (useful for links and testing)
  * 2. `Accept-Language` header (the web/mobile header toggle sets this)
- * 3. user's saved preference (added once auth exists, Phase 3)
+ * 3. user's saved preference (applied by AuthGuard after sign-in)
  * 4. default (`en`)
  */
 export function resolveLocale(input: {
@@ -69,10 +84,7 @@ export function resolveLocale(input: {
   userPreference?: string | null;
 }): AppLocale {
   return (
-    normalizeLocale(
-      typeof input.query === 'string' ? input.query : undefined,
-    ) ??
-    parseAcceptLanguage(input.acceptLanguage) ??
+    resolveRequestedLocale(input) ??
     normalizeLocale(input.userPreference) ??
     DEFAULT_LOCALE
   );
