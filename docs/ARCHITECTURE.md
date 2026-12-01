@@ -1,0 +1,163 @@
+# LendLoop API — Architecture
+
+## Product in one paragraph
+
+LendLoop is a neighborhood lending platform with two flows:
+
+- **Rentals**: tools and other items lent for a fee set by the owner (per hour, day or week) or for free. Formal workflow: request → approve → pick up → return, with the agreed total locked at approval.
+- **Neighbor Share**: free, casual sharing of everyday household items (dishes, pots, chairs). It's a lightweight board of "I need…" and "I can lend…" posts with expiry and neighbor chat, and no pricing or approval.
+
+The launch serves a single neighborhood community (admin-approved membership), but every community-owned record carries a `communityId`, so more communities can be added without a rewrite. The UI is bilingual (English and Amharic).
+
+## Stack
+
+| Concern        | Choice                                                    |
+| -------------- | --------------------------------------------------------- |
+| Runtime        | Node 24, TypeScript (strict), **ESM**                     |
+| Framework      | NestJS 12, Express adapter (pinned explicitly)            |
+| Validation     | Zod 4 through Nest's `StandardSchemaValidationPipe`       |
+| Database       | PostgreSQL 17 + Prisma 7 (Phase 2)                        |
+| Cache / queues | Redis 7 + BullMQ (Phase 2/9)                              |
+| Auth           | Clerk (JWT verification + webhooks) (Phase 3)             |
+| API docs       | OpenAPI via `@nestjs/swagger`, at `/docs`                 |
+| Tests          | Vitest (unit next to code, e2e in `test/`)                |
+| Lint / format  | oxlint (type-aware) + Prettier                            |
+| Deploy         | Docker image → Ubuntu VPS behind Nginx (portable to AWS)  |
+
+## Folder structure
+
+`✅` exists now. The other folders are created in the phase that needs them, so empty placeholders never ship.
+
+```
+lendloop-backend/
+├─ src/
+│  ├─ main.ts                    ✅ bootstrap: logger, configureApp, listen
+│  ├─ app.module.ts              ✅ root module: config, global filter/pipe, feature modules
+│  ├─ app.setup.ts               ✅ HTTP setup shared by main.ts and e2e tests
+│  │
+│  ├─ config/                    ✅ env schema (Zod), validated once at startup
+│  ├─ common/                    ✅ framework-level building blocks, no business logic
+│  │  ├─ context/                ✅ AsyncLocalStorage request context (requestId, later user/community)
+│  │  ├─ errors/                 ✅ ErrorCode catalogue + AppException
+│  │  ├─ filters/                ✅ AllExceptionsFilter → one error shape
+│  │  ├─ middleware/             ✅ request id, access log, request context
+│  │  ├─ pipes/                  ✅ global Zod validation pipe
+│  │  ├─ types/                  ✅ type augmentations (Express Request)
+│  │  ├─ guards/                    auth, roles/permissions, active membership (Phase 3–4)
+│  │  ├─ decorators/                @CurrentUser, @RequirePermission, … (Phase 3)
+│  │  └─ utils/                     money (minor units), pagination (cursor), i18n helpers
+│  │
+│  ├─ infra/                     technical adapters, swappable without touching features
+│  │  ├─ logger/                 ✅ ConsoleLogger factory (JSON in production)
+│  │  ├─ prisma/                    PrismaService + health indicator (Phase 2)
+│  │  ├─ redis/                     shared Redis client (Phase 2)
+│  │  ├─ queue/                     BullMQ registration (Phase 9)
+│  │  ├─ storage/                   S3-compatible object storage, presigned URLs (Phase 6)
+│  │  ├─ mail/  push/               email and Expo push transports (Phase 9)
+│  │
+│  ├─ modules/                   one folder per business capability
+│  │  ├─ health/                 ✅ /health/live, /health/ready
+│  │  ├─ auth/                      Clerk guard, webhook user sync (Phase 3)
+│  │  ├─ users/                     profile, locale preference (Phase 3)
+│  │  ├─ communities/               communities, invite codes, membership approval (Phase 4)
+│  │  ├─ categories/  catalog/      category tree, catalog templates, EN/AM translations (Phase 5)
+│  │  ├─ listings/                  RENTAL + SHARE listings, photos, availability, search (Phase 6)
+│  │  ├─ loans/  payments/  reviews/  rental workflow, manual payments, ratings (Phase 7)
+│  │  ├─ share-board/  chat/        need/offer posts, conversations, WebSocket (Phase 8)
+│  │  ├─ notifications/             in-app + email + push, per-recipient language (Phase 9)
+│  │  ├─ reports/  admin/  settings/  moderation and admin dashboard API (Phase 10)
+│  │
+│  ├─ jobs/                         BullMQ processors: expiry, reminders, overdue (Phase 8–9)
+│  └─ generated/                    Prisma client output (git-ignored) (Phase 2)
+│
+├─ prisma/                          schema.prisma, migrations/, seed.ts (Phase 2)
+├─ test/                         ✅ e2e specs + helpers (createTestApp)
+├─ docs/                         ✅ architecture and decisions
+├─ .github/workflows/ci.yml      ✅ format, lint, typecheck, unit + e2e tests, build, docker build
+├─ Dockerfile                    ✅ multi-stage, non-root, tini, healthcheck
+└─ docker-compose.yml            ✅ local Postgres + Redis (+ API under `--profile app`)
+```
+
+### Inside a feature module
+
+```
+modules/listings/
+├─ listings.module.ts
+├─ listings.controller.ts      HTTP only: parse input, call service, shape output
+├─ listings.service.ts         business rules, transactions, authorization checks on resources
+├─ listings.schemas.ts         Zod schemas for request/response (one source for validation and Swagger)
+├─ listings.service.spec.ts    unit tests next to the code
+└─ (policies, events, mappers as needed)
+```
+
+Rules:
+
+- Controllers never touch Prisma. Services do.
+- Modules talk to each other through exported services, never through each other's tables.
+- Each module's code lives inside its own folder. `common/` and `infra/` hold only cross-cutting code.
+
+## Request pipeline
+
+```
+request
+  → requestIdMiddleware       assign/accept x-request-id
+  → httpLoggerMiddleware      one access-log line on finish
+  → security headers, CORS
+  → body parser (1 MB limit)
+  → RequestContextMiddleware  AsyncLocalStorage store (after body parsing on purpose)
+  → guards (auth / permissions, Phase 3+)
+  → validation pipe (Zod)     → 400 VALIDATION_FAILED with per-field details
+  → controller → service
+  ↳ any throw → AllExceptionsFilter → standard error body
+```
+
+## API conventions
+
+- **Routes:** features are under `/api/v1/...`. Probes are under `/health/live` and `/health/ready`, outside the prefix so load balancers don't depend on the API version.
+- **Errors:** always this shape:
+  ```json
+  {
+    "statusCode": 400,
+    "code": "VALIDATION_FAILED",
+    "message": "Request validation failed",
+    "details": [{ "field": "title", "message": "Too small" }],
+    "params": {},
+    "requestId": "…",
+    "path": "/api/v1/listings",
+    "timestamp": "…"
+  }
+  ```
+  `code` is the contract. Clients translate it into English or Amharic, and `message` is for developers only. Codes may be added, but never renamed. 5xx responses never include internal details.
+- **i18n:**
+  - The API returns codes, not translated sentences.
+  - Admin-managed content (categories, catalog) stores translations in the database.
+  - User-generated content is stored as written.
+- **Money:** integer minor units plus an ISO currency code. Never floats.
+- **Time:** stored and returned in UTC (ISO 8601). Clients localize.
+- **Pagination:** cursor-based.
+
+## Configuration
+
+- Every variable is declared once in `src/config/env.schema.ts`.
+- The app refuses to start if any variable is invalid, and lists all problems at once.
+- Code reads configuration through `ConfigService<Env, true>`, never `process.env`.
+
+## Observability
+
+- **Logs:** production writes one JSON line per event to stdout. Each request gets one access-log line with `requestId`. Sensitive keys (authorization, password, token, …) are redacted.
+- **Correlation:** `x-request-id` is accepted from Nginx when safe and always echoed back. It appears in every error body, so a user report maps to a log line.
+- **Health:** `/health/live` checks only that the process is up. `/health/ready` checks dependencies: memory now, plus database and Redis from Phase 2.
+- **Planned (Phase 11):** Sentry for errors, and OpenTelemetry hooks.
+
+## Decisions log
+
+| Decision                                     | Why                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Express adapter, pinned                      | Most compatible with Clerk/svix webhooks and upload middleware. Nest 13 changes the default.      |
+| Zod over class-validator                     | One schema for validation, types and Swagger. Schemas can be shared with web and mobile.          |
+| Prisma 7, pinned to `^7`                     | v8 is still a release candidate, and `npm i prisma` already pulls it.                             |
+| Built-in `ConsoleLogger` JSON over pino      | Nest 12 has native JSON + redaction, so there's one fewer dependency. Docker collects stdout.     |
+| Removed `@nestjs/observe`                    | Third-party telemetry SaaS added by the scaffold. We'll pick observability deliberately later.   |
+| Object storage chosen in Phase 6             | MinIO stopped publishing Docker images in 2025. We'll choose an S3-compatible option then.        |
+| Single `Listing` table with `kind`           | RENTAL and SHARE share categories, photos and search. Rules differ by `kind` in services.         |
+| `communityId` on all community-owned rows    | Launch with one community, add more without a rewrite.                                            |

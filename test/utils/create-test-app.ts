@@ -1,0 +1,36 @@
+import type { ModuleMetadata } from '@nestjs/common';
+import {
+  ExpressAdapter,
+  type NestExpressApplication,
+} from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../../src/app.module.js';
+import { configureApp } from '../../src/app.setup.js';
+
+/**
+ * Boots the real AppModule with the same HTTP setup as production
+ * (`configureApp`). Extra controllers/providers can be mounted for tests.
+ */
+export async function createTestApp(
+  extra: Pick<ModuleMetadata, 'controllers' | 'providers'> = {},
+): Promise<NestExpressApplication> {
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule],
+    controllers: extra.controllers ?? [],
+    providers: extra.providers ?? [],
+  }).compile();
+
+  const app = moduleRef.createNestApplication<NestExpressApplication>(
+    new ExpressAdapter(),
+    {
+      logger: false,
+    },
+  );
+  configureApp(app, {
+    CORS_ORIGINS: ['http://web.test'],
+    TRUST_PROXY: false,
+    SWAGGER_ENABLED: true,
+  });
+  await app.init();
+  return app;
+}

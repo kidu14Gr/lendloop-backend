@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Generated code (Prisma client, OpenAPI spec are regenerated in CI)
+src/generated/
+
+# Environment — never commit real secrets
+.env
+.env.*
+!.env.example
+
+# Test & coverage
+coverage/
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Local tooling
+.claude/settings.local.json
