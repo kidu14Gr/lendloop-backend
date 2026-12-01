@@ -30,7 +30,9 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 # ── 4. Migration runner (run once per deploy, before the API) ────────────────
-FROM deps AS migrate
+# Built from `build` so the seed (`npx prisma db seed`) can reuse the app's
+# validation schemas in src/.
+FROM build AS migrate
 ENV NODE_ENV=production
 USER node
 CMD ["npx", "prisma", "migrate", "deploy"]

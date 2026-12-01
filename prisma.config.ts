@@ -7,6 +7,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    // `npm run db:seed` / `npx prisma db seed`: reference data, safe to re-run.
+    seed: 'tsx prisma/seed.ts',
   },
   datasource: {
     // Not needed by `prisma generate` (e.g. during the Docker build), so a

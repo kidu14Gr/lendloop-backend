@@ -16,6 +16,7 @@ cp .env.example .env          # adjust if needed; validated at startup
 npm ci                        # also generates the Prisma client
 docker compose up -d          # Postgres + Redis
 npm run db:deploy             # apply database migrations
+npm run db:seed               # load categories and catalog templates
 npm run start:dev             # API on http://localhost:3000 (watch mode)
 ```
 
@@ -51,9 +52,31 @@ npm run start:dev             # API on http://localhost:3000 (watch mode)
 | `npm run db:deploy`                     | Apply pending migrations (CI/production)                |
 | `npm run db:status`                     | Show which migrations are applied                       |
 | `npm run db:studio`                     | Browse data in Prisma Studio                            |
+| `npm run db:seed`                       | Load reference data (categories, catalog). Safe to re-run |
 | `npm run db:reset`                      | Drop and recreate the dev database (destroys data)      |
 
 E2E tests use a separate `lendloop_test` database, which is created and migrated automatically. They refuse to run against any database whose name doesn't end with `_test`.
+
+## Seed data
+
+Reference data lives in `prisma/seed-data/` as JSON, and `npm run db:seed` loads it:
+
+- `categories.json`: global categories, two levels. `scope` is `RENTAL`, `SHARE` or `BOTH`, plus an optional Lucide `icon`.
+- `catalog-items.json`: item templates. `category` is a category slug. `suggestedPrice.amountMinor` is in santim (15000 = 150.00 ETB).
+
+The first round has 12 top-level categories, 41 subcategories and 112 item templates, all in English and Amharic.
+
+How re-running behaves:
+- Entries are matched by `slug`, so re-running updates them instead of duplicating them.
+- To add entries, append them to the files and run `npm run db:seed` again.
+- Deleting an entry from a file does **not** delete it from the database, because listings may reference it. To retire one, deactivate it through the admin API. The seed never re-activates something an admin hid.
+- The files are validated with the same rules as the admin API before anything is written, and the whole load is one transaction.
+- `test/seed.e2e-spec.ts` loads the real files into the test database on every CI run.
+
+In production, run the seed after migrations with the migrate image:
+```bash
+docker compose --profile app run --rm migrate npx prisma db seed
+```
 
 ## Authentication (Clerk)
 
@@ -84,7 +107,7 @@ The project is built phase by phase. Each phase is reviewed before the next one 
 2. ✅ Database (Prisma schema, migrations) and i18n base
 3. ✅ Identity (Clerk) and roles and permissions
 4. ✅ Communities and membership approval
-5. ✅ Categories and catalog (EN/AM) — API done; seed data pending
+5. ✅ Categories and catalog (EN/AM), with seed data
 6. Listings (Rentals tab), photos, search
 7. Rental loans, manual payments, reviews
 8. Neighbor Share board and chat

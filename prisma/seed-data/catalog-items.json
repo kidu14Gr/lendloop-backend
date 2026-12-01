@@ -1,0 +1,1926 @@
+[
+  {
+    "slug": "electric-drill",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Electric drill",
+        "description": "For wood, metal and light masonry"
+      },
+      "am": {
+        "name": "የኤሌክትሪክ መሰርሰሪያ (ድሪል)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "hammer-drill",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Hammer drill",
+        "description": "Drills into concrete and brick walls"
+      },
+      "am": {
+        "name": "ሀመር ድሪል"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "cordless-screwdriver",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Cordless screwdriver"
+      },
+      "am": {
+        "name": "ገመድ አልባ የብሎን መፍቻ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 25000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "angle-grinder",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Angle grinder",
+        "description": "Cuts and grinds metal, tile and stone"
+      },
+      "am": {
+        "name": "ግራይንደር (መፍጫ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 35000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "circular-saw",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Circular saw"
+      },
+      "am": {
+        "name": "ክብ መጋዝ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 50000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "jigsaw",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Jigsaw",
+        "description": "For curved cuts in wood"
+      },
+      "am": {
+        "name": "ጅግሶው መጋዝ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 35000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "electric-sander",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Electric sander"
+      },
+      "am": {
+        "name": "የኤሌክትሪክ ማለስለሻ (ሳንደር)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "heat-gun",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Heat gun",
+        "description": "Strips paint, shrinks tubing"
+      },
+      "am": {
+        "name": "የሙቀት መንፊያ (ሂት ጋን)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 25000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "electric-tile-cutter",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Electric tile cutter"
+      },
+      "am": {
+        "name": "የኤሌክትሪክ ሴራሚክ መቁረጫ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 50000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "demolition-hammer",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Demolition hammer",
+        "description": "Breaks concrete and removes tiles"
+      },
+      "am": {
+        "name": "የማፍረሻ መዶሻ (ጃክ ሀመር)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 120000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "welding-machine",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Welding machine"
+      },
+      "am": {
+        "name": "የብየዳ ማሽን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 80000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "air-compressor",
+    "category": "power-tools",
+    "translations": {
+      "en": {
+        "name": "Air compressor"
+      },
+      "am": {
+        "name": "የአየር ኮምፕረሰር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 80000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "toolbox-set",
+    "category": "hand-tools",
+    "translations": {
+      "en": {
+        "name": "Toolbox set",
+        "description": "Hammer, screwdrivers, pliers, wrenches"
+      },
+      "am": {
+        "name": "የመሳሪያ ሳጥን ስብስብ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "socket-set",
+    "category": "hand-tools",
+    "translations": {
+      "en": {
+        "name": "Socket wrench set"
+      },
+      "am": {
+        "name": "የሶኬት መፍቻ ስብስብ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 12000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "pipe-wrench",
+    "category": "hand-tools",
+    "translations": {
+      "en": {
+        "name": "Pipe wrench"
+      },
+      "am": {
+        "name": "የቧንቧ መፍቻ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 8000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "sledgehammer",
+    "category": "hand-tools",
+    "translations": {
+      "en": {
+        "name": "Sledgehammer"
+      },
+      "am": {
+        "name": "ትልቅ መዶሻ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 10000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "crowbar",
+    "category": "hand-tools",
+    "translations": {
+      "en": {
+        "name": "Crowbar"
+      },
+      "am": {
+        "name": "ማንሻ ብረት"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 6000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "bolt-cutter",
+    "category": "hand-tools",
+    "translations": {
+      "en": {
+        "name": "Bolt cutter"
+      },
+      "am": {
+        "name": "የሰንሰለትና ብሎን መቁረጫ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 10000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "hacksaw",
+    "category": "hand-tools",
+    "translations": {
+      "en": {
+        "name": "Hacksaw"
+      },
+      "am": {
+        "name": "የብረት መጋዝ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 5000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "step-ladder",
+    "category": "ladders-scaffolding",
+    "translations": {
+      "en": {
+        "name": "Step ladder (6 steps)"
+      },
+      "am": {
+        "name": "ባለ ደረጃ መሰላል (6 ደረጃ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "extension-ladder",
+    "category": "ladders-scaffolding",
+    "translations": {
+      "en": {
+        "name": "Extension ladder (6 m)"
+      },
+      "am": {
+        "name": "ተዘርጊ መሰላል (6 ሜ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 25000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "scaffolding-frame",
+    "category": "ladders-scaffolding",
+    "translations": {
+      "en": {
+        "name": "Scaffolding frame",
+        "description": "Price per frame"
+      },
+      "am": {
+        "name": "የስካፎልዲንግ ፍሬም"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "laser-distance-meter",
+    "category": "measuring-tools",
+    "translations": {
+      "en": {
+        "name": "Laser distance meter"
+      },
+      "am": {
+        "name": "የሌዘር ርቀት መለኪያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "laser-level",
+    "category": "measuring-tools",
+    "translations": {
+      "en": {
+        "name": "Laser level"
+      },
+      "am": {
+        "name": "የሌዘር ደረጃ መለኪያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "spirit-level",
+    "category": "measuring-tools",
+    "translations": {
+      "en": {
+        "name": "Spirit level"
+      },
+      "am": {
+        "name": "የውሃ ልክ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 6000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "measuring-tape-50m",
+    "category": "measuring-tools",
+    "translations": {
+      "en": {
+        "name": "Measuring tape (50 m)"
+      },
+      "am": {
+        "name": "የመለኪያ ሜትር (50 ሜ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 8000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "multimeter",
+    "category": "measuring-tools",
+    "translations": {
+      "en": {
+        "name": "Multimeter"
+      },
+      "am": {
+        "name": "መልቲሜትር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 10000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "ppr-pipe-welder",
+    "category": "plumbing-tools",
+    "translations": {
+      "en": {
+        "name": "PPR pipe welding machine"
+      },
+      "am": {
+        "name": "የፒፒአር ቧንቧ ማገጣጠሚያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "pipe-threader",
+    "category": "plumbing-tools",
+    "translations": {
+      "en": {
+        "name": "Pipe threader"
+      },
+      "am": {
+        "name": "የቧንቧ ጥርስ ማውጫ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "drain-snake",
+    "category": "plumbing-tools",
+    "translations": {
+      "en": {
+        "name": "Drain snake"
+      },
+      "am": {
+        "name": "የፍሳሽ መክፈቻ ስፕሪንግ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 25000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "pipe-cutter",
+    "category": "plumbing-tools",
+    "translations": {
+      "en": {
+        "name": "Pipe cutter"
+      },
+      "am": {
+        "name": "የቧንቧ መቁረጫ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 10000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "hydraulic-car-jack",
+    "category": "car-care",
+    "translations": {
+      "en": {
+        "name": "Hydraulic car jack"
+      },
+      "am": {
+        "name": "የመኪና ጃክ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "jumper-cables",
+    "category": "car-care",
+    "translations": {
+      "en": {
+        "name": "Jumper cables"
+      },
+      "am": {
+        "name": "የባትሪ ማስነሻ ኬብል"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 8000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "tire-inflator",
+    "category": "car-care",
+    "translations": {
+      "en": {
+        "name": "Tire inflator"
+      },
+      "am": {
+        "name": "የጎማ ንፋስ መሙያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "tow-rope",
+    "category": "car-care",
+    "translations": {
+      "en": {
+        "name": "Tow rope"
+      },
+      "am": {
+        "name": "የመኪና መጎተቻ ገመድ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 6000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "concrete-mixer",
+    "category": "concrete-masonry",
+    "translations": {
+      "en": {
+        "name": "Concrete mixer"
+      },
+      "am": {
+        "name": "የኮንክሪት መደባለቂያ (ሚክሰር)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 150000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "plate-compactor",
+    "category": "concrete-masonry",
+    "translations": {
+      "en": {
+        "name": "Plate compactor"
+      },
+      "am": {
+        "name": "የአፈር መጠቅጠቂያ (ኮምፓክተር)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 150000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "manual-tile-cutter",
+    "category": "concrete-masonry",
+    "translations": {
+      "en": {
+        "name": "Manual tile cutter"
+      },
+      "am": {
+        "name": "የእጅ ሴራሚክ መቁረጫ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "wheelbarrow",
+    "category": "wheelbarrows-carts",
+    "translations": {
+      "en": {
+        "name": "Wheelbarrow"
+      },
+      "am": {
+        "name": "ዊልባሮ (የእጅ ጋሪ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "portable-generator",
+    "category": "generators-power",
+    "translations": {
+      "en": {
+        "name": "Portable generator (3 kVA)",
+        "description": "Petrol; for power cuts and events"
+      },
+      "am": {
+        "name": "ተንቀሳቃሽ ጀነሬተር (3 kVA)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 150000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "large-generator",
+    "category": "generators-power",
+    "translations": {
+      "en": {
+        "name": "Large generator (5+ kVA)"
+      },
+      "am": {
+        "name": "ትልቅ ጀነሬተር (5+ kVA)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 250000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "extension-cable-reel",
+    "category": "generators-power",
+    "translations": {
+      "en": {
+        "name": "Extension cable reel (25 m)"
+      },
+      "am": {
+        "name": "የኤክስቴንሽን ገመድ (25 ሜ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 10000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "voltage-stabilizer",
+    "category": "generators-power",
+    "translations": {
+      "en": {
+        "name": "Voltage stabilizer"
+      },
+      "am": {
+        "name": "ስታቢላይዘር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "lawn-mower",
+    "category": "lawn-care",
+    "translations": {
+      "en": {
+        "name": "Lawn mower"
+      },
+      "am": {
+        "name": "የሣር ማጨጃ ማሽን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 60000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "grass-trimmer",
+    "category": "lawn-care",
+    "translations": {
+      "en": {
+        "name": "Grass trimmer"
+      },
+      "am": {
+        "name": "የሣር መከርከሚያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "hedge-trimmer",
+    "category": "lawn-care",
+    "translations": {
+      "en": {
+        "name": "Hedge trimmer"
+      },
+      "am": {
+        "name": "የአጥር ቁጥቋጦ መከርከሚያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "shovel",
+    "category": "garden-tools",
+    "translations": {
+      "en": {
+        "name": "Shovel"
+      },
+      "am": {
+        "name": "አካፋ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 5000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "pickaxe",
+    "category": "garden-tools",
+    "translations": {
+      "en": {
+        "name": "Pickaxe"
+      },
+      "am": {
+        "name": "ዶማ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 5000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "rake",
+    "category": "garden-tools",
+    "translations": {
+      "en": {
+        "name": "Rake"
+      },
+      "am": {
+        "name": "መሰቅሰቂያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 4000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "pruning-shears",
+    "category": "garden-tools",
+    "translations": {
+      "en": {
+        "name": "Pruning shears"
+      },
+      "am": {
+        "name": "መግረዣ መቀስ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 5000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "chainsaw",
+    "category": "garden-tools",
+    "translations": {
+      "en": {
+        "name": "Chainsaw"
+      },
+      "am": {
+        "name": "ቼይንሶው (የዛፍ መቁረጫ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 90000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "garden-hose",
+    "category": "watering",
+    "translations": {
+      "en": {
+        "name": "Garden hose (30 m)"
+      },
+      "am": {
+        "name": "የውሃ ቱቦ (30 ሜ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 8000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "water-pump",
+    "category": "watering",
+    "translations": {
+      "en": {
+        "name": "Water pump",
+        "description": "Moves water from a tank or well"
+      },
+      "am": {
+        "name": "የውሃ ፓምፕ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 50000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "sprinkler",
+    "category": "watering",
+    "translations": {
+      "en": {
+        "name": "Sprinkler"
+      },
+      "am": {
+        "name": "የውሃ መርጫ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 6000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "pressure-washer",
+    "category": "cleaning-machines",
+    "translations": {
+      "en": {
+        "name": "Pressure washer",
+        "description": "For cars, floors and walls"
+      },
+      "am": {
+        "name": "ባለ ግፊት ማጠቢያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 80000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "carpet-cleaner",
+    "category": "cleaning-machines",
+    "translations": {
+      "en": {
+        "name": "Carpet cleaner"
+      },
+      "am": {
+        "name": "የምንጣፍ ማጠቢያ ማሽን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 90000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "wet-dry-vacuum",
+    "category": "cleaning-machines",
+    "translations": {
+      "en": {
+        "name": "Wet/dry vacuum cleaner"
+      },
+      "am": {
+        "name": "ቫኪዩም ክሊነር (እርጥብ/ደረቅ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 50000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "floor-polisher",
+    "category": "cleaning-machines",
+    "translations": {
+      "en": {
+        "name": "Floor polisher"
+      },
+      "am": {
+        "name": "የወለል መወልወያ ማሽን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 70000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "event-tent",
+    "category": "tents-canopies",
+    "translations": {
+      "en": {
+        "name": "Event tent (5×10 m)",
+        "description": "For about 50 guests"
+      },
+      "am": {
+        "name": "የዝግጅት ድንኳን (5×10 ሜ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 400000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "popup-canopy",
+    "category": "tents-canopies",
+    "translations": {
+      "en": {
+        "name": "Pop-up canopy (3×3 m)"
+      },
+      "am": {
+        "name": "ተጣጣፊ ጥላ (3×3 ሜ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 80000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "plastic-chair",
+    "category": "chairs-tables",
+    "translations": {
+      "en": {
+        "name": "Plastic chair",
+        "description": "Price per chair"
+      },
+      "am": {
+        "name": "የፕላስቲክ ወንበር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 1500,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "folding-table",
+    "category": "chairs-tables",
+    "translations": {
+      "en": {
+        "name": "Folding table"
+      },
+      "am": {
+        "name": "ተጣጣፊ ጠረጴዛ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 10000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "banquet-table",
+    "category": "chairs-tables",
+    "translations": {
+      "en": {
+        "name": "Banquet table"
+      },
+      "am": {
+        "name": "ረጅም የግብዣ ጠረጴዛ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "chair-cover",
+    "category": "chairs-tables",
+    "translations": {
+      "en": {
+        "name": "Chair cover",
+        "description": "Price per cover"
+      },
+      "am": {
+        "name": "የወንበር ልብስ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 1000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "pa-speaker-set",
+    "category": "sound-lighting",
+    "translations": {
+      "en": {
+        "name": "PA speaker set",
+        "description": "Two speakers, mixer and stands"
+      },
+      "am": {
+        "name": "የድምፅ ማጉያ ስብስብ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 250000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "wireless-microphone",
+    "category": "sound-lighting",
+    "translations": {
+      "en": {
+        "name": "Wireless microphone"
+      },
+      "am": {
+        "name": "ገመድ አልባ ማይክሮፎን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "party-lights",
+    "category": "sound-lighting",
+    "translations": {
+      "en": {
+        "name": "LED party lights"
+      },
+      "am": {
+        "name": "የዝግጅት መብራቶች (LED)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 50000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "dj-mixer",
+    "category": "sound-lighting",
+    "translations": {
+      "en": {
+        "name": "DJ mixer"
+      },
+      "am": {
+        "name": "የዲጄ ሚክሰር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 80000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "backdrop-stand",
+    "category": "decorations",
+    "translations": {
+      "en": {
+        "name": "Backdrop stand"
+      },
+      "am": {
+        "name": "የመድረክ ጀርባ ማቆሚያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "string-lights",
+    "category": "decorations",
+    "translations": {
+      "en": {
+        "name": "Decorative string lights"
+      },
+      "am": {
+        "name": "የማስዋቢያ መብራቶች"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "large-cooking-pot",
+    "category": "large-cookware",
+    "translations": {
+      "en": {
+        "name": "Large cooking pot (100 L)",
+        "description": "For wot at weddings and holidays"
+      },
+      "am": {
+        "name": "ትልቅ ድስት (100 ሊትር)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "large-gas-burner",
+    "category": "large-cookware",
+    "translations": {
+      "en": {
+        "name": "Large gas burner"
+      },
+      "am": {
+        "name": "ትልቅ የጋዝ ምድጃ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "chafing-dish",
+    "category": "large-cookware",
+    "translations": {
+      "en": {
+        "name": "Chafing dish"
+      },
+      "am": {
+        "name": "ምግብ ማሞቂያ ሳህን (ቻፊንግ ዲሽ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "blender",
+    "category": "kitchen-appliances",
+    "translations": {
+      "en": {
+        "name": "Blender"
+      },
+      "am": {
+        "name": "ብሌንደር (መፍጫ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "stand-mixer",
+    "category": "kitchen-appliances",
+    "translations": {
+      "en": {
+        "name": "Stand mixer"
+      },
+      "am": {
+        "name": "የሊጥ ማቡኪያ ማሽን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "electric-oven",
+    "category": "kitchen-appliances",
+    "translations": {
+      "en": {
+        "name": "Electric oven"
+      },
+      "am": {
+        "name": "የኤሌክትሪክ ምድጃ (ኦቨን)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "water-dispenser",
+    "category": "kitchen-appliances",
+    "translations": {
+      "en": {
+        "name": "Water dispenser"
+      },
+      "am": {
+        "name": "የውሃ ማከፋፈያ (ዲስፔንሰር)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "electric-mitad",
+    "category": "injera-baking",
+    "translations": {
+      "en": {
+        "name": "Electric mitad",
+        "description": "For baking injera"
+      },
+      "am": {
+        "name": "የኤሌክትሪክ ምጣድ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "dslr-camera",
+    "category": "cameras-video",
+    "translations": {
+      "en": {
+        "name": "DSLR camera"
+      },
+      "am": {
+        "name": "ዲኤስኤልአር ካሜራ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 150000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "camera-tripod",
+    "category": "cameras-video",
+    "translations": {
+      "en": {
+        "name": "Camera tripod"
+      },
+      "am": {
+        "name": "የካሜራ ማቆሚያ (ትራይፖድ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "action-camera",
+    "category": "cameras-video",
+    "translations": {
+      "en": {
+        "name": "Action camera"
+      },
+      "am": {
+        "name": "አክሽን ካሜራ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 60000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "drone",
+    "category": "cameras-video",
+    "translations": {
+      "en": {
+        "name": "Camera drone"
+      },
+      "am": {
+        "name": "ድሮን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 250000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "projector",
+    "category": "projectors-screens",
+    "translations": {
+      "en": {
+        "name": "Projector"
+      },
+      "am": {
+        "name": "ፕሮጀክተር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 120000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "projector-screen",
+    "category": "projectors-screens",
+    "translations": {
+      "en": {
+        "name": "Projector screen"
+      },
+      "am": {
+        "name": "የፕሮጀክተር ስክሪን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "ring-light",
+    "category": "gadgets",
+    "translations": {
+      "en": {
+        "name": "Ring light"
+      },
+      "am": {
+        "name": "ሪንግ ላይት"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "walkie-talkie-pair",
+    "category": "gadgets",
+    "translations": {
+      "en": {
+        "name": "Walkie-talkies (pair)"
+      },
+      "am": {
+        "name": "የሬዲዮ መገናኛ (ጥንድ)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "folding-bed",
+    "category": "furniture",
+    "translations": {
+      "en": {
+        "name": "Folding bed",
+        "description": "For guests"
+      },
+      "am": {
+        "name": "ተጣጣፊ አልጋ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "air-mattress",
+    "category": "furniture",
+    "translations": {
+      "en": {
+        "name": "Air mattress"
+      },
+      "am": {
+        "name": "የአየር ፍራሽ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "steam-iron",
+    "category": "home-appliances",
+    "translations": {
+      "en": {
+        "name": "Steam iron"
+      },
+      "am": {
+        "name": "የእንፋሎት ካውያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 6000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "space-heater",
+    "category": "home-appliances",
+    "translations": {
+      "en": {
+        "name": "Space heater"
+      },
+      "am": {
+        "name": "የቤት ማሞቂያ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "standing-fan",
+    "category": "home-appliances",
+    "translations": {
+      "en": {
+        "name": "Standing fan"
+      },
+      "am": {
+        "name": "ቋሚ ማራገቢያ (ፋን)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 12000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "sewing-machine",
+    "category": "home-appliances",
+    "translations": {
+      "en": {
+        "name": "Sewing machine"
+      },
+      "am": {
+        "name": "የስፌት ማሽን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "hand-truck",
+    "category": "moving-supplies",
+    "translations": {
+      "en": {
+        "name": "Hand truck (dolly)"
+      },
+      "am": {
+        "name": "የዕቃ መግፊያ ጋሪ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "moving-straps",
+    "category": "moving-supplies",
+    "translations": {
+      "en": {
+        "name": "Moving straps"
+      },
+      "am": {
+        "name": "የዕቃ ማሰሪያ ገመዶች"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 5000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "baby-stroller",
+    "category": "baby-gear",
+    "translations": {
+      "en": {
+        "name": "Baby stroller"
+      },
+      "am": {
+        "name": "የሕፃን ጋሪ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "baby-car-seat",
+    "category": "baby-gear",
+    "translations": {
+      "en": {
+        "name": "Baby car seat"
+      },
+      "am": {
+        "name": "የሕፃን የመኪና ወንበር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "travel-cot",
+    "category": "baby-gear",
+    "translations": {
+      "en": {
+        "name": "Travel cot"
+      },
+      "am": {
+        "name": "ተጣጣፊ የሕፃን አልጋ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 20000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "baby-high-chair",
+    "category": "baby-gear",
+    "translations": {
+      "en": {
+        "name": "High chair"
+      },
+      "am": {
+        "name": "የሕፃን መመገቢያ ወንበር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 10000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "city-bike",
+    "category": "bicycles",
+    "translations": {
+      "en": {
+        "name": "City bike"
+      },
+      "am": {
+        "name": "የከተማ ብስክሌት"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "mountain-bike",
+    "category": "bicycles",
+    "translations": {
+      "en": {
+        "name": "Mountain bike"
+      },
+      "am": {
+        "name": "የተራራ ብስክሌት"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "kids-bike",
+    "category": "bicycles",
+    "translations": {
+      "en": {
+        "name": "Kids bike"
+      },
+      "am": {
+        "name": "የልጆች ብስክሌት"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "camping-tent",
+    "category": "camping",
+    "translations": {
+      "en": {
+        "name": "Camping tent (4 people)"
+      },
+      "am": {
+        "name": "የካምፕ ድንኳን (4 ሰው)"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "sleeping-bag",
+    "category": "camping",
+    "translations": {
+      "en": {
+        "name": "Sleeping bag"
+      },
+      "am": {
+        "name": "የመኝታ ከረጢት"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "camping-stove",
+    "category": "camping",
+    "translations": {
+      "en": {
+        "name": "Camping stove"
+      },
+      "am": {
+        "name": "የካምፕ ምድጃ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "cooler-box",
+    "category": "camping",
+    "translations": {
+      "en": {
+        "name": "Cooler box"
+      },
+      "am": {
+        "name": "ማቀዝቀዣ ሳጥን"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 12000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "dumbbell-set",
+    "category": "fitness",
+    "translations": {
+      "en": {
+        "name": "Dumbbell set"
+      },
+      "am": {
+        "name": "የዳምቤል ስብስብ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 15000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "exercise-bike",
+    "category": "fitness",
+    "translations": {
+      "en": {
+        "name": "Exercise bike"
+      },
+      "am": {
+        "name": "ቋሚ የስፖርት ብስክሌት"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "table-tennis-table",
+    "category": "ball-games",
+    "translations": {
+      "en": {
+        "name": "Table tennis table"
+      },
+      "am": {
+        "name": "የጠረጴዛ ቴኒስ ጠረጴዛ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 40000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "krar",
+    "category": "musical-instruments",
+    "translations": {
+      "en": {
+        "name": "Krar",
+        "description": "Traditional Ethiopian lyre"
+      },
+      "am": {
+        "name": "ክራር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "masinko",
+    "category": "musical-instruments",
+    "translations": {
+      "en": {
+        "name": "Masinko",
+        "description": "Traditional one-string fiddle"
+      },
+      "am": {
+        "name": "ማሲንቆ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "acoustic-guitar",
+    "category": "musical-instruments",
+    "translations": {
+      "en": {
+        "name": "Acoustic guitar"
+      },
+      "am": {
+        "name": "ጊታር"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  },
+  {
+    "slug": "music-keyboard",
+    "category": "musical-instruments",
+    "translations": {
+      "en": {
+        "name": "Keyboard"
+      },
+      "am": {
+        "name": "ኪቦርድ"
+      }
+    },
+    "suggestedPrice": {
+      "amountMinor": 50000,
+      "currency": "ETB",
+      "period": "DAY"
+    }
+  }
+]

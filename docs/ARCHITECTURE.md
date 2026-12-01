@@ -70,7 +70,7 @@ lendloop-backend/
 │  ├─ jobs/                         BullMQ processors: expiry, reminders, overdue (Phase 8–9)
 │  └─ generated/                 ✅ Prisma client output (git-ignored, `npm run db:generate`)
 │
-├─ prisma/                       ✅ schema.prisma, migrations/ (seed.ts at the seeding stage)
+├─ prisma/                       ✅ schema.prisma, migrations/, seed.ts + seed/ (loader) + seed-data/ (JSON)
 ├─ prisma.config.ts              ✅ Prisma CLI config
 ├─ test/                         ✅ e2e specs + helpers (createTestApp, test DB setup/reset)
 ├─ docs/                         ✅ architecture and decisions
@@ -185,7 +185,7 @@ apply ──► PENDING ──approve──► ACTIVE ──suspend──► SUS
   - pg_trgm word similarity above 0.45, which catches typos.
   - The threshold was measured: unrelated Amharic words that share a syllable score 0.40, while English typos score about 0.8.
 - `CategoriesService.assertUsable(categoryId, communityId, tab)` is the single check that Rentals listings and Neighbor Share posts use for their category.
-- **Seed data** (the real categories and catalog) is loaded separately. See the README.
+- **Seed data** is in `prisma/seed-data/*.json`, loaded by `npm run db:seed` (`prisma/seed/catalog-seed.ts`). It's idempotent and matched by slug. The seed owns names, scopes, icons, order and prices; admins own `isActive`.
 
 ## Request pipeline
 

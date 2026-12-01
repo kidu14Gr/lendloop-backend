@@ -1,0 +1,682 @@
+[
+  {
+    "slug": "tools",
+    "scope": "RENTAL",
+    "icon": "wrench",
+    "translations": {
+      "en": {
+        "name": "Tools",
+        "description": "Power tools, hand tools, ladders and more"
+      },
+      "am": {
+        "name": "መሳሪያዎች",
+        "description": "የኃይል መሳሪያዎች፣ የእጅ መሳሪያዎች፣ መሰላሎችና ሌሎችም"
+      }
+    },
+    "children": [
+      {
+        "slug": "power-tools",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Power tools"
+          },
+          "am": {
+            "name": "የኃይል መሳሪያዎች"
+          }
+        }
+      },
+      {
+        "slug": "hand-tools",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Hand tools"
+          },
+          "am": {
+            "name": "የእጅ መሳሪያዎች"
+          }
+        }
+      },
+      {
+        "slug": "ladders-scaffolding",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Ladders & scaffolding"
+          },
+          "am": {
+            "name": "መሰላልና ስካፎልዲንግ"
+          }
+        }
+      },
+      {
+        "slug": "measuring-tools",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Measuring tools"
+          },
+          "am": {
+            "name": "የመለኪያ መሳሪያዎች"
+          }
+        }
+      },
+      {
+        "slug": "plumbing-tools",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Plumbing tools"
+          },
+          "am": {
+            "name": "የቧንቧ ሥራ መሳሪያዎች"
+          }
+        }
+      },
+      {
+        "slug": "car-care",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Car tools"
+          },
+          "am": {
+            "name": "የመኪና መሳሪያዎች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "construction",
+    "scope": "RENTAL",
+    "icon": "hard-hat",
+    "translations": {
+      "en": {
+        "name": "Construction",
+        "description": "Machines and equipment for building and renovation"
+      },
+      "am": {
+        "name": "ግንባታ",
+        "description": "ለግንባታና ለእድሳት የሚያገለግሉ ማሽኖችና መሳሪያዎች"
+      }
+    },
+    "children": [
+      {
+        "slug": "concrete-masonry",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Concrete & masonry"
+          },
+          "am": {
+            "name": "ኮንክሪትና ግንብ ሥራ"
+          }
+        }
+      },
+      {
+        "slug": "wheelbarrows-carts",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Wheelbarrows & carts"
+          },
+          "am": {
+            "name": "ጋሪዎች"
+          }
+        }
+      },
+      {
+        "slug": "generators-power",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Generators & power"
+          },
+          "am": {
+            "name": "ጀነሬተርና ኃይል"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "garden",
+    "scope": "RENTAL",
+    "icon": "sprout",
+    "translations": {
+      "en": {
+        "name": "Garden & yard"
+      },
+      "am": {
+        "name": "አትክልትና ግቢ"
+      }
+    },
+    "children": [
+      {
+        "slug": "lawn-care",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Lawn care"
+          },
+          "am": {
+            "name": "የሣር እንክብካቤ"
+          }
+        }
+      },
+      {
+        "slug": "garden-tools",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Garden tools"
+          },
+          "am": {
+            "name": "የአትክልት መሳሪያዎች"
+          }
+        }
+      },
+      {
+        "slug": "watering",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Watering & pumps"
+          },
+          "am": {
+            "name": "ውሃ ማጠጫና ፓምፕ"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "cleaning",
+    "scope": "BOTH",
+    "icon": "spray-can",
+    "translations": {
+      "en": {
+        "name": "Cleaning"
+      },
+      "am": {
+        "name": "ጽዳት"
+      }
+    },
+    "children": [
+      {
+        "slug": "cleaning-machines",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Cleaning machines"
+          },
+          "am": {
+            "name": "የጽዳት ማሽኖች"
+          }
+        }
+      },
+      {
+        "slug": "cleaning-supplies",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Cleaning supplies"
+          },
+          "am": {
+            "name": "የጽዳት ቁሳቁሶች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "events",
+    "scope": "BOTH",
+    "icon": "party-popper",
+    "translations": {
+      "en": {
+        "name": "Events & gatherings",
+        "description": "For weddings, holidays, mourning gatherings and celebrations"
+      },
+      "am": {
+        "name": "ዝግጅቶችና ድግሶች",
+        "description": "ለሰርግ፣ ለበዓል፣ ለለቅሶና ለተለያዩ ዝግጅቶች"
+      }
+    },
+    "children": [
+      {
+        "slug": "tents-canopies",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Tents & canopies"
+          },
+          "am": {
+            "name": "ድንኳኖችና ጥላዎች"
+          }
+        }
+      },
+      {
+        "slug": "chairs-tables",
+        "scope": "BOTH",
+        "translations": {
+          "en": {
+            "name": "Chairs & tables"
+          },
+          "am": {
+            "name": "ወንበሮችና ጠረጴዛዎች"
+          }
+        }
+      },
+      {
+        "slug": "sound-lighting",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Sound & lighting"
+          },
+          "am": {
+            "name": "ድምፅና መብራት"
+          }
+        }
+      },
+      {
+        "slug": "decorations",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Decorations"
+          },
+          "am": {
+            "name": "ማስዋቢያዎች"
+          }
+        }
+      },
+      {
+        "slug": "large-cookware",
+        "scope": "BOTH",
+        "translations": {
+          "en": {
+            "name": "Large cookware"
+          },
+          "am": {
+            "name": "ትላልቅ የማብሰያ ዕቃዎች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "kitchen",
+    "scope": "BOTH",
+    "icon": "utensils",
+    "translations": {
+      "en": {
+        "name": "Kitchen"
+      },
+      "am": {
+        "name": "ወጥ ቤት"
+      }
+    },
+    "children": [
+      {
+        "slug": "dishes-serving",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Dishes & serving"
+          },
+          "am": {
+            "name": "ሳህኖችና የመመገቢያ ዕቃዎች"
+          }
+        }
+      },
+      {
+        "slug": "pots-pans",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Pots & pans"
+          },
+          "am": {
+            "name": "ድስቶችና መጥበሻዎች"
+          }
+        }
+      },
+      {
+        "slug": "kitchen-appliances",
+        "scope": "BOTH",
+        "translations": {
+          "en": {
+            "name": "Kitchen appliances"
+          },
+          "am": {
+            "name": "የወጥ ቤት መገልገያዎች"
+          }
+        }
+      },
+      {
+        "slug": "injera-baking",
+        "scope": "BOTH",
+        "translations": {
+          "en": {
+            "name": "Injera baking"
+          },
+          "am": {
+            "name": "እንጀራ መጋገሪያ"
+          }
+        }
+      },
+      {
+        "slug": "coffee-ceremony",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Coffee ceremony"
+          },
+          "am": {
+            "name": "የቡና ማፍያ ዕቃዎች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "electronics",
+    "scope": "RENTAL",
+    "icon": "plug",
+    "translations": {
+      "en": {
+        "name": "Electronics"
+      },
+      "am": {
+        "name": "ኤሌክትሮኒክስ"
+      }
+    },
+    "children": [
+      {
+        "slug": "cameras-video",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Cameras & video"
+          },
+          "am": {
+            "name": "ካሜራና ቪዲዮ"
+          }
+        }
+      },
+      {
+        "slug": "projectors-screens",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Projectors & screens"
+          },
+          "am": {
+            "name": "ፕሮጀክተርና ስክሪን"
+          }
+        }
+      },
+      {
+        "slug": "gadgets",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Other electronics"
+          },
+          "am": {
+            "name": "ሌሎች ኤሌክትሮኒክስ"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "home",
+    "scope": "BOTH",
+    "icon": "sofa",
+    "translations": {
+      "en": {
+        "name": "Home & furniture"
+      },
+      "am": {
+        "name": "ቤትና የቤት ዕቃዎች"
+      }
+    },
+    "children": [
+      {
+        "slug": "furniture",
+        "scope": "BOTH",
+        "translations": {
+          "en": {
+            "name": "Furniture & beds"
+          },
+          "am": {
+            "name": "የቤት ዕቃዎችና አልጋዎች"
+          }
+        }
+      },
+      {
+        "slug": "home-appliances",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Home appliances"
+          },
+          "am": {
+            "name": "የቤት መገልገያዎች"
+          }
+        }
+      },
+      {
+        "slug": "moving-supplies",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Moving supplies"
+          },
+          "am": {
+            "name": "የዕቃ ማጓጓዣ"
+          }
+        }
+      },
+      {
+        "slug": "household-items",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Household items"
+          },
+          "am": {
+            "name": "የቤት ቁሳቁሶች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "kids-baby",
+    "scope": "BOTH",
+    "icon": "baby",
+    "translations": {
+      "en": {
+        "name": "Kids & baby"
+      },
+      "am": {
+        "name": "ልጆችና ሕፃናት"
+      }
+    },
+    "children": [
+      {
+        "slug": "baby-gear",
+        "scope": "BOTH",
+        "translations": {
+          "en": {
+            "name": "Baby gear"
+          },
+          "am": {
+            "name": "የሕፃናት ዕቃዎች"
+          }
+        }
+      },
+      {
+        "slug": "toys-games",
+        "scope": "BOTH",
+        "translations": {
+          "en": {
+            "name": "Toys & games"
+          },
+          "am": {
+            "name": "መጫወቻዎችና ጨዋታዎች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "sports-outdoor",
+    "scope": "RENTAL",
+    "icon": "bike",
+    "translations": {
+      "en": {
+        "name": "Sports & outdoors"
+      },
+      "am": {
+        "name": "ስፖርትና ከቤት ውጭ"
+      }
+    },
+    "children": [
+      {
+        "slug": "bicycles",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Bicycles"
+          },
+          "am": {
+            "name": "ብስክሌቶች"
+          }
+        }
+      },
+      {
+        "slug": "camping",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Camping"
+          },
+          "am": {
+            "name": "ካምፕ"
+          }
+        }
+      },
+      {
+        "slug": "fitness",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Fitness"
+          },
+          "am": {
+            "name": "የአካል ብቃት"
+          }
+        }
+      },
+      {
+        "slug": "ball-games",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Ball & table games"
+          },
+          "am": {
+            "name": "የኳስና የጠረጴዛ ጨዋታዎች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "books-music",
+    "scope": "BOTH",
+    "icon": "book-open",
+    "translations": {
+      "en": {
+        "name": "Books & music"
+      },
+      "am": {
+        "name": "መጻሕፍትና ሙዚቃ"
+      }
+    },
+    "children": [
+      {
+        "slug": "books",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Books"
+          },
+          "am": {
+            "name": "መጻሕፍት"
+          }
+        }
+      },
+      {
+        "slug": "musical-instruments",
+        "scope": "RENTAL",
+        "translations": {
+          "en": {
+            "name": "Musical instruments"
+          },
+          "am": {
+            "name": "የሙዚቃ መሳሪያዎች"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "food-pantry",
+    "scope": "SHARE",
+    "icon": "wheat",
+    "translations": {
+      "en": {
+        "name": "Food & pantry",
+        "description": "Borrow a little salt, berbere or injera from a neighbor"
+      },
+      "am": {
+        "name": "ምግብና ጓዳ",
+        "description": "ከጎረቤት ትንሽ ጨው፣ በርበሬ ወይም እንጀራ መዋዋስ"
+      }
+    },
+    "children": [
+      {
+        "slug": "spices-staples",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Spices & staples"
+          },
+          "am": {
+            "name": "ቅመማ ቅመምና መሠረታዊ ምግቦች"
+          }
+        }
+      },
+      {
+        "slug": "injera-bread",
+        "scope": "SHARE",
+        "translations": {
+          "en": {
+            "name": "Injera & bread"
+          },
+          "am": {
+            "name": "እንጀራና ዳቦ"
+          }
+        }
+      }
+    ]
+  }
+]

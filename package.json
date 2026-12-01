@@ -25,6 +25,7 @@
     "db:status": "prisma migrate status",
     "db:reset": "prisma migrate reset",
     "db:studio": "prisma studio",
+    "db:seed": "prisma db seed",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
