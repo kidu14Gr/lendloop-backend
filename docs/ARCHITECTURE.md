@@ -60,7 +60,7 @@ lendloop-backend/
 │  │  ├─ users/                  ✅ account sync, GET/PATCH /me (profile, saved language, permissions)
 │  │  ├─ audit/                  ✅ AuditService: who changed what, written in the same transaction
 │  │  ├─ communities/            ✅ communities, invite codes, membership applications and approval
-│  │  ├─ categories/  catalog/      category tree, catalog templates, EN/AM translations (Phase 5)
+│  │  ├─ catalog/                ✅ categories (global + per community, 2 levels) and item templates, EN/AM
 │  │  ├─ listings/                  Rentals-tab listings, photos, availability, search (Phase 6)
 │  │  ├─ loans/  payments/  reviews/  rental workflow, manual payments, ratings (Phase 7)
 │  │  ├─ share-board/  chat/        need/offer posts, conversations, WebSocket (Phase 8)
@@ -169,6 +169,23 @@ apply ──► PENDING ──approve──► ACTIVE ──suspend──► SUS
 - **First community:** a platform super admin creates it (`POST /communities`), approves the first applicant, and promotes them to `ADMIN`.
 - **Audit:** every change writes an `audit_logs` row (actor, request id, IP) in the same transaction.
 - **Proof of residence:** the file upload arrives with object storage in Phase 6 (`memberships.proof_file_key`).
+
+## Categories and catalog
+
+- **Categories** form a tree at most **two levels** deep: a top level such as "Tools", and children such as "Power tools".
+  - `scope` decides the tab: `RENTAL` shows on Rentals, `SHARE` on Neighbor Share, and `BOTH` on both.
+  - A child's scope must fit its parent's (a BOTH parent can have children of any scope).
+  - **Global** categories (`community_id` NULL) are managed by platform admins under `/admin/categories`.
+  - **Community** categories are added by community admins (`categories.manage`), optionally under a global parent. Only that community sees them.
+  - Categories are never deleted, only deactivated (`isActive=false`), because listings reference them. Deactivating a parent hides its children.
+- **Catalog items** are templates under global categories ("Electric drill", with a suggested price per day). When creating a listing, a member can start from one to pre-fill the name, category and price.
+- **Language:** read endpoints return `name` and `description` in the request language, falling back to English field by field. Admin endpoints return the raw `translations` (`{ en, am }`), and English is required.
+- **Search** (`GET /catalog-items?q=`) matches English and Amharic names in two ways:
+  - Substring match, which also catches partly typed Amharic words.
+  - pg_trgm word similarity above 0.45, which catches typos.
+  - The threshold was measured: unrelated Amharic words that share a syllable score 0.40, while English typos score about 0.8.
+- `CategoriesService.assertUsable(categoryId, communityId, tab)` is the single check that Rentals listings and Neighbor Share posts use for their category.
+- **Seed data** (the real categories and catalog) is loaded separately. See the README.
 
 ## Request pipeline
 

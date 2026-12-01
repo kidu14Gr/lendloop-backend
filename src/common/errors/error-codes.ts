@@ -64,6 +64,12 @@ export const ErrorCode = {
   LAST_ADMIN: 'LAST_ADMIN',
   /** Admins can't suspend or change the role of their own membership. */
   CANNOT_TARGET_SELF: 'CANNOT_TARGET_SELF',
+
+  // Categories & catalog (Phase 5)
+  /** The parent category can't be used (params.reason: not_found | self | too_deep | has_children | scope | community). */
+  CATEGORY_INVALID_PARENT: 'CATEGORY_INVALID_PARENT',
+  /** The category is inactive, from another community, or not allowed on this tab (params.reason). */
+  CATEGORY_NOT_USABLE: 'CATEGORY_NOT_USABLE',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

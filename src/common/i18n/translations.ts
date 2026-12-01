@@ -14,14 +14,20 @@ export type Translations<T> = { en: T } & Partial<Record<AppLocale, T>>;
  *
  * @example translationsSchema(z.object({ name: z.string().min(1) }))
  */
-export function translationsSchema<T extends z.ZodType>(fields: T) {
+export function translationsSchema<T extends z.ZodType>(
+  fields: T,
+): z.ZodType<Translations<z.output<T>>, Translations<z.input<T>>> {
   const shape = Object.fromEntries(
     SUPPORTED_LOCALES.map((locale) => [
       locale,
       locale === DEFAULT_LOCALE ? fields : fields.optional(),
     ]),
-  ) as Record<AppLocale, T>;
-  return z.strictObject(shape);
+  );
+  // The runtime shape is { en: fields, am?: fields }; the cast states that type.
+  return z.strictObject(shape) as unknown as z.ZodType<
+    Translations<z.output<T>>,
+    Translations<z.input<T>>
+  >;
 }
 
 /**

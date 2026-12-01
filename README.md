@@ -84,7 +84,7 @@ The project is built phase by phase. Each phase is reviewed before the next one 
 2. ✅ Database (Prisma schema, migrations) and i18n base
 3. ✅ Identity (Clerk) and roles and permissions
 4. ✅ Communities and membership approval
-5. Categories and catalog (EN/AM)
+5. ✅ Categories and catalog (EN/AM) — API done; seed data pending
 6. Listings (Rentals tab), photos, search
 7. Rental loans, manual payments, reviews
 8. Neighbor Share board and chat
