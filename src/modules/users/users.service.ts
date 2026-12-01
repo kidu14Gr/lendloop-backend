@@ -164,6 +164,20 @@ export class UsersService {
     });
   }
 
+  /** Whether two users are both ACTIVE members of at least one community. */
+  async sharesActiveCommunity(userA: string, userB: string): Promise<boolean> {
+    const shared = await this.prisma.membership.count({
+      where: {
+        userId: userA,
+        status: 'ACTIVE',
+        community: {
+          memberships: { some: { userId: userB, status: 'ACTIVE' } },
+        },
+      },
+    });
+    return shared > 0;
+  }
+
   updateProfile(userId: string, input: UpdateMeInput): Promise<User> {
     return this.prisma.user.update({ where: { id: userId }, data: input });
   }

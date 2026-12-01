@@ -84,6 +84,26 @@ export const ErrorCode = {
   UPLOAD_TOO_LARGE: 'UPLOAD_TOO_LARGE',
   /** Blocked dates overlap another blocked period of the same listing. */
   BLOCKED_PERIOD_OVERLAP: 'BLOCKED_PERIOD_OVERLAP',
+
+  // Loans, payments & reviews (Phase 7)
+  /** You can't borrow your own item. */
+  LOAN_OWN_LISTING: 'LOAN_OWN_LISTING',
+  /** The listing is paused, archived, deleted or a draft. */
+  LISTING_NOT_AVAILABLE: 'LISTING_NOT_AVAILABLE',
+  /** Not enough units free for those dates (params.reason: booked | blocked; params.available). */
+  LISTING_UNAVAILABLE_FOR_DATES: 'LISTING_UNAVAILABLE_FOR_DATES',
+  /** You already have an open request for this item on overlapping dates. */
+  LOAN_DUPLICATE_REQUEST: 'LOAN_DUPLICATE_REQUEST',
+  /** That action isn't allowed for your role in the loan's current status (params: action, status, role). */
+  LOAN_INVALID_TRANSITION: 'LOAN_INVALID_TRANSITION',
+  /** The listing still has approved, active or disputed loans. */
+  LISTING_HAS_ACTIVE_LOANS: 'LISTING_HAS_ACTIVE_LOANS',
+  /** Payments can't be recorded for this loan now (params.reason: free | not_approved | closed). */
+  PAYMENT_NOT_ALLOWED: 'PAYMENT_NOT_ALLOWED',
+  /** A review can't be written for this loan (params.reason: not_returned | window_closed | not_participant). */
+  REVIEW_NOT_ALLOWED: 'REVIEW_NOT_ALLOWED',
+  /** You already reviewed this loan. */
+  REVIEW_ALREADY_EXISTS: 'REVIEW_ALREADY_EXISTS',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -62,7 +62,9 @@ lendloop-backend/
 │  │  ├─ communities/            ✅ communities, invite codes, membership applications and approval
 │  │  ├─ catalog/                ✅ categories (global + per community, 2 levels) and item templates, EN/AM
 │  │  ├─ listings/               ✅ Rentals tab: listings, photos, blocked dates, search and filters
-│  │  ├─ loans/  payments/  reviews/  rental workflow, manual payments, ratings (Phase 7)
+│  │  ├─ loans/                  ✅ rental workflow (state machine), availability, disputes, overdue
+│  │  ├─ payments/               ✅ manual (record-only) payments per loan
+│  │  ├─ reviews/                ✅ ratings both ways after return, user rating summary
 │  │  ├─ share-board/  chat/        need/offer posts, conversations, WebSocket (Phase 8)
 │  │  ├─ notifications/             in-app + email + push, per-recipient language (Phase 9)
 │  │  ├─ reports/  admin/  settings/  moderation and admin dashboard API (Phase 10)
@@ -210,6 +212,41 @@ apply ──► PENDING ──approve──► ACTIVE ──suspend──► SUS
   - Limits: 8 photos per listing, 10 MB per file. Photos may be JPEG, PNG, WebP or HEIC; proof may also be a PDF.
   - Unconfirmed uploads and thumbnails come with background jobs (Phase 9).
 - Proof of residence can be uploaded only while the application is PENDING, and its link is shown only to admins.
+
+## Rental loans, payments and reviews
+
+```
+REQUESTED ──approve──► APPROVED ──pickup──► PICKED_UP ──return──► RETURNED
+   │ │                    │                    │  ▲                  │
+   │ reject             cancel      (job) overdue│return          dispute (7 days)
+   │ ▼                    ▼                    ▼  │                  ▼
+   │ REJECTED          CANCELLED              OVERDUE ──dispute──► DISPUTED
+   └──cancel (borrower)──►                       moderator resolves → RETURNED | CANCELLED
+```
+
+- **The rules** live in one pure table (`loan-rules.ts`): which **role** may take which action from which status.
+  - The lender approves, rejects, confirms pickup and confirms the return, because the lender carries the risk.
+  - The borrower can cancel before pickup. Either side can dispute.
+  - Detail responses include `allowedActions` for the viewer, so the apps can show exactly the right buttons.
+- **Price** is snapshotted from the listing when the request is made.
+  - Total = price × billable periods (rounded up, with 15 minutes' grace, minimum one) × quantity. Deposit = deposit × quantity.
+  - The total is shown immediately and is **fixed from approval**. Later listing edits never change an existing loan.
+- **No double-booking:**
+  - Approval locks the listing row and checks blocked dates.
+  - It also checks that the units held by APPROVED or PICKED_UP loans overlapping the window, plus OVERDUE loans (which hold units until returned), leave room for this request's quantity.
+  - The same check runs when a request is made, so it fails fast. Duplicate open requests by the same borrower are refused.
+- **Concurrency:** every transition updates only if the status is unchanged, so of two simultaneous actions the second gets 409. Each transition writes a `loan_events` row (actor and note), which is the loan's history.
+- **Privacy:** only the borrower, the lender and community moderators can see a loan. Phone numbers are shared between the two parties only from approval until the loan ends.
+- **Overdue:** `LoansService.markOverdue()` moves PICKED_UP loans past their end date to OVERDUE (system event). Phase 9 schedules it.
+- **Disputes:** moderators (`loans.resolve_disputes`) see the queue at `GET /communities/:id/loans?status=DISPUTED` and resolve each dispute to RETURNED or CANCELLED. Resolutions are audited.
+- **Listings** can't be deleted while they have approved, active or disputed loans (`LISTING_HAS_ACTIVE_LOANS`).
+- **Payments are record-only.**
+  - The lender records money received (cash, telebirr, bank transfer). Partial payments are allowed, up to what's still owed.
+  - The lender can also waive the fee or mark a payment refunded.
+  - `loans.payment_status` is derived from the payments: PAID, PENDING, WAIVED or REFUNDED.
+  - Deposits are agreed between neighbors and shown on the loan, but not tracked as payments.
+  - Online providers plug in later through `PaymentProvider` (only MANUAL exists today).
+- **Reviews:** after RETURNED, each party rates the other once (1–5, optional comment) within 30 days. `GET /users/:id/reviews` returns the average and the list, visible to people who share an active community.
 
 ## Request pipeline
 

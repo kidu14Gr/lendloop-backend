@@ -17,6 +17,9 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CommunitiesModule } from './modules/communities/communities.module.js';
 import { ListingsModule } from './modules/listings/listings.module.js';
+import { LoansModule } from './modules/loans/loans.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -41,6 +44,9 @@ import { UsersModule } from './modules/users/users.module.js';
     CommunitiesModule,
     CatalogModule,
     ListingsModule,
+    LoansModule,
+    PaymentsModule,
+    ReviewsModule,
   ],
   providers: [
     // Registered as providers (not in main.ts) so e2e tests get the exact same behavior.

@@ -14,6 +14,7 @@ import { ObjectStorage } from '../../infra/storage/object-storage.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CategoriesService } from '../catalog/categories.service.js';
 import { localize } from '../catalog/localize.js';
+import { OPEN_STATUSES } from '../loans/loan-rules.js';
 import type { ListingActor } from './listing-actor.js';
 import type {
   BlockedPeriodInput,
@@ -132,12 +133,34 @@ export class ListingsService {
           'Provide both availableFrom and availableTo',
         );
       }
+      const from = new Date(query.availableFrom);
+      const to = new Date(query.availableTo);
       where.blockedPeriods = {
-        none: {
-          startsAt: { lt: new Date(query.availableTo) },
-          endsAt: { gt: new Date(query.availableFrom) },
-        },
+        none: { startsAt: { lt: to }, endsAt: { gt: from } },
       };
+      // Single-unit items already lent out in the window are hidden too.
+      // (Multi-unit items stay listed; the exact check runs on request/approve.)
+      where.AND = [
+        {
+          OR: [
+            { quantity: { gt: 1 } },
+            {
+              loans: {
+                none: {
+                  OR: [
+                    {
+                      status: { in: ['APPROVED', 'PICKED_UP'] },
+                      startsAt: { lt: to },
+                      endsAt: { gt: from },
+                    },
+                    { status: 'OVERDUE', startsAt: { lt: to } },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ];
     }
     if (query.q) where.id = { in: await this.searchIds(communityId, query.q) };
 
@@ -284,6 +307,21 @@ export class ListingsService {
     const listing = await this.findListing(communityId, id);
     const isOwner = listing.ownerId === actor.userId;
     if (!isOwner && !actor.canModerate) throw this.notOwner();
+
+    // Loans reference the listing; finish or resolve them first. Pending
+    // requests can't be approved once the listing is gone.
+    const openLoans = await this.prisma.loan.count({
+      where: { listingId: id, status: { in: [...OPEN_STATUSES] } },
+    });
+    if (openLoans) {
+      throw new AppException(
+        ErrorCode.LISTING_HAS_ACTIVE_LOANS,
+        HttpStatus.CONFLICT,
+        {
+          params: { count: openLoans },
+        },
+      );
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await tx.listing.update({
