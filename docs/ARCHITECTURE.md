@@ -37,8 +37,9 @@ lendloop-backend/
 │  │
 │  ├─ config/                    ✅ env schema (Zod), validated once at startup
 │  ├─ common/                    ✅ framework-level building blocks, no business logic
-│  │  ├─ context/                ✅ AsyncLocalStorage request context (requestId, later user/community)
+│  │  ├─ context/                ✅ AsyncLocalStorage request context (requestId, locale; later user/community)
 │  │  ├─ errors/                 ✅ ErrorCode catalogue + AppException
+│  │  ├─ i18n/                   ✅ locale resolution (?lang, Accept-Language), translations helpers
 │  │  ├─ filters/                ✅ AllExceptionsFilter → one error shape
 │  │  ├─ middleware/             ✅ request id, access log, request context
 │  │  ├─ pipes/                  ✅ global Zod validation pipe
@@ -49,33 +50,34 @@ lendloop-backend/
 │  │
 │  ├─ infra/                     technical adapters, swappable without touching features
 │  │  ├─ logger/                 ✅ ConsoleLogger factory (JSON in production)
-│  │  ├─ prisma/                    PrismaService + health indicator (Phase 2)
-│  │  ├─ redis/                     shared Redis client (Phase 2)
+│  │  ├─ prisma/                 ✅ PrismaService (pg adapter, pool, timeouts)
+│  │  ├─ redis/                  ✅ shared Redis client
 │  │  ├─ queue/                     BullMQ registration (Phase 9)
 │  │  ├─ storage/                   S3-compatible object storage, presigned URLs (Phase 6)
 │  │  ├─ mail/  push/               email and Expo push transports (Phase 9)
 │  │
 │  ├─ modules/                   one folder per business capability
-│  │  ├─ health/                 ✅ /health/live, /health/ready
+│  │  ├─ health/                 ✅ /health/live, /health/ready (database, Redis, memory)
 │  │  ├─ auth/                      Clerk guard, webhook user sync (Phase 3)
 │  │  ├─ users/                     profile, locale preference (Phase 3)
 │  │  ├─ communities/               communities, invite codes, membership approval (Phase 4)
 │  │  ├─ categories/  catalog/      category tree, catalog templates, EN/AM translations (Phase 5)
-│  │  ├─ listings/                  RENTAL + SHARE listings, photos, availability, search (Phase 6)
+│  │  ├─ listings/                  Rentals-tab listings, photos, availability, search (Phase 6)
 │  │  ├─ loans/  payments/  reviews/  rental workflow, manual payments, ratings (Phase 7)
 │  │  ├─ share-board/  chat/        need/offer posts, conversations, WebSocket (Phase 8)
 │  │  ├─ notifications/             in-app + email + push, per-recipient language (Phase 9)
 │  │  ├─ reports/  admin/  settings/  moderation and admin dashboard API (Phase 10)
 │  │
 │  ├─ jobs/                         BullMQ processors: expiry, reminders, overdue (Phase 8–9)
-│  └─ generated/                    Prisma client output (git-ignored) (Phase 2)
+│  └─ generated/                 ✅ Prisma client output (git-ignored, `npm run db:generate`)
 │
-├─ prisma/                          schema.prisma, migrations/, seed.ts (Phase 2)
-├─ test/                         ✅ e2e specs + helpers (createTestApp)
+├─ prisma/                       ✅ schema.prisma, migrations/ (seed.ts at the seeding stage)
+├─ prisma.config.ts              ✅ Prisma CLI config
+├─ test/                         ✅ e2e specs + helpers (createTestApp, test DB setup/reset)
 ├─ docs/                         ✅ architecture and decisions
 ├─ .github/workflows/ci.yml      ✅ format, lint, typecheck, unit + e2e tests, build, docker build
 ├─ Dockerfile                    ✅ multi-stage, non-root, tini, healthcheck
-└─ docker-compose.yml            ✅ local Postgres + Redis (+ API under `--profile app`)
+└─ docker-compose.yml            ✅ local Postgres + Redis (+ migrate + API under `--profile app`)
 ```
 
 ### Inside a feature module
@@ -96,6 +98,34 @@ Rules:
 - Modules talk to each other through exported services, never through each other's tables.
 - Each module's code lives inside its own folder. `common/` and `infra/` hold only cross-cutting code.
 
+## Data model
+
+The source of truth is [prisma/schema.prisma](../prisma/schema.prisma), which documents each table. In short:
+
+| Area                 | Tables                                                                          |
+| -------------------- | ------------------------------------------------------------------------------- |
+| Identity & community | `users`, `communities`, `memberships` (role + status), `invite_codes`           |
+| Catalog              | `categories` (tree, scope RENTAL/SHARE/BOTH), `catalog_items` (templates)       |
+| Rentals tab          | `listings`, `listing_photos`, `listing_blocked_periods`                         |
+| Loans                | `loans` (price snapshot, locked total), `loan_events` (history), `payments`, `reviews` |
+| Neighbor Share tab   | `share_posts` (NEED/OFFER, expiring), `share_post_responses`                    |
+| Chat                 | `conversations` (per share response or loan), `conversation_participants`, `messages` |
+| Notifications        | `notifications`, `device_tokens`                                                |
+| Moderation & admin   | `reports`, `audit_logs`, `platform_settings`                                    |
+
+Roles:
+
+- **Platform role** on `users.platform_role`: `USER` or `SUPER_ADMIN`.
+- **Community role** on `memberships.role`: `MEMBER`, `MODERATOR` or `ADMIN`.
+
+Roles map to fine-grained permissions in code (Phase 3).
+
+### Migrations
+
+- `npm run db:migrate -- --name <change>` creates and applies a migration in development. Then run `npm run db:generate`, because Prisma 7 no longer generates the client automatically.
+- `npm run db:deploy` applies pending migrations without prompting. That's what production runs, through the Docker `migrate` target, before the API starts.
+- Hand-written SQL (extensions, CHECK constraints) lives in the same migration files. Never edit a migration that has already been applied anywhere. Add a new one instead.
+
 ## Request pipeline
 
 ```
@@ -104,7 +134,7 @@ request
   → httpLoggerMiddleware      one access-log line on finish
   → security headers, CORS
   → body parser (1 MB limit)
-  → RequestContextMiddleware  AsyncLocalStorage store (after body parsing on purpose)
+  → RequestContextMiddleware  AsyncLocalStorage store + locale (after body parsing on purpose)
   → guards (auth / permissions, Phase 3+)
   → validation pipe (Zod)     → 400 VALIDATION_FAILED with per-field details
   → controller → service
@@ -129,6 +159,7 @@ request
   ```
   `code` is the contract. Clients translate it into English or Amharic, and `message` is for developers only. Codes may be added, but never renamed. 5xx responses never include internal details.
 - **i18n:**
+  - The language is resolved per request: first `?lang=am`, then `Accept-Language` (set by the header toggle), then the user's saved preference (Phase 3), then `en`. It's echoed in `Content-Language`.
   - The API returns codes, not translated sentences.
   - Admin-managed content (categories, catalog) stores translations in the database.
   - User-generated content is stored as written.
@@ -159,5 +190,9 @@ request
 | Built-in `ConsoleLogger` JSON over pino      | Nest 12 has native JSON + redaction, so there's one fewer dependency. Docker collects stdout.     |
 | Removed `@nestjs/observe`                    | Third-party telemetry SaaS added by the scaffold. We'll pick observability deliberately later.   |
 | Object storage chosen in Phase 6             | MinIO stopped publishing Docker images in 2025. We'll choose an S3-compatible option then.        |
-| Single `Listing` table with `kind`           | RENTAL and SHARE share categories, photos and search. Rules differ by `kind` in services.         |
+| `Listing` (Rentals) and `SharePost` (Share) are separate models | They behave differently: listings persist, have prices and a loan workflow. Share posts are free, casual and expire. One model with a `kind` flag would duplicate "offer" posts and mix two rule sets. `Category.scope` decides which tab a category shows in. |
+| Data rules as Postgres CHECK constraints     | Pricing consistency, ratings 1–5, periods, lower-case email and so on hold even if a code path has a bug. |
+| UUIDv7 primary keys                          | Time-ordered (good index locality), safe to expose in URLs, generated without a round-trip.      |
+| pg_trgm trigram search                       | Postgres has no Amharic dictionary. Trigrams give typo-tolerant search for Ge'ez script and English alike. |
+| Translations as JSONB (`{ en, am }`)         | Simple, one row per entity, English required as fallback, and new languages don't need schema changes. |
 | `communityId` on all community-owned rows    | Launch with one community, add more without a rewrite.                                            |

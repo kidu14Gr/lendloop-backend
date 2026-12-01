@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TerminusModule } from '@nestjs/terminus';
 import { HealthController } from './health.controller.js';
+import { DatabaseHealthIndicator } from './indicators/database.indicator.js';
+import { RedisHealthIndicator } from './indicators/redis.indicator.js';
 
 @Module({
   imports: [TerminusModule.forRoot({ gracefulShutdownTimeoutMs: 1000 })],
   controllers: [HealthController],
+  providers: [DatabaseHealthIndicator, RedisHealthIndicator],
 })
 export class HealthModule {}

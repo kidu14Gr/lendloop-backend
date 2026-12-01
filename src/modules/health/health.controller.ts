@@ -5,6 +5,8 @@ import {
   HealthCheckService,
   MemoryHealthIndicator,
 } from '@nestjs/terminus';
+import { DatabaseHealthIndicator } from './indicators/database.indicator.js';
+import { RedisHealthIndicator } from './indicators/redis.indicator.js';
 
 /** Heap ceiling before the instance reports itself not ready. */
 const HEAP_LIMIT_BYTES = 512 * 1024 * 1024;
@@ -19,25 +21,30 @@ export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly memory: MemoryHealthIndicator,
+    private readonly database: DatabaseHealthIndicator,
+    private readonly redis: RedisHealthIndicator,
   ) {}
 
-  /** Liveness: the process is up and the event loop responds. No dependency checks. */
+  /**
+   * Liveness: the process is up and the event loop responds. Deliberately
+   * checks no dependencies, so a database outage never makes Docker restart
+   * healthy API containers.
+   */
   @Get('live')
   @HealthCheck()
-  @ApiOperation({ summary: 'Liveness probe' })
+  @ApiOperation({ summary: 'Liveness probe (process only)' })
   live() {
     return this.health.check([]);
   }
 
-  /**
-   * Readiness: the instance can serve traffic. Database and Redis checks are
-   * added here in Phase 2 when those clients are introduced.
-   */
+  /** Readiness: the instance can serve traffic (database, Redis, memory). 503 if any is down. */
   @Get('ready')
   @HealthCheck()
-  @ApiOperation({ summary: 'Readiness probe' })
+  @ApiOperation({ summary: 'Readiness probe (database, Redis, memory)' })
   ready() {
     return this.health.check([
+      () => this.database.check(),
+      () => this.redis.check(),
       () => this.memory.checkHeap('memory_heap', HEAP_LIMIT_BYTES),
     ]);
   }

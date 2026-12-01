@@ -1,22 +1,41 @@
 # syntax=docker/dockerfile:1.7
-# Production image for the LendLoop API.
-# Multi-stage: dependencies and build tools never reach the final image.
+# LendLoop API images.
+#   docker build .                  → runtime image (default, last stage)
+#   docker build --target migrate . → one-off image that applies DB migrations
+# Multi-stage: dev dependencies and build tools never reach the runtime image.
 
 ARG NODE_VERSION=24-alpine
 
-# ── 1. Install all dependencies (cached unless lockfile changes) ──────────────
+# ── 1. All dependencies (cached unless lockfile/schema changes) ───────────────
 FROM node:${NODE_VERSION} AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json prisma.config.ts ./
+COPY prisma ./prisma
+# postinstall runs `prisma generate`, which needs the schema copied above.
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 # ── 2. Build ─────────────────────────────────────────────────────────────────
 FROM deps AS build
 COPY tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY src ./src
-RUN npm run build && npm prune --omit=dev
+RUN npm run build
 
-# ── 3. Runtime ───────────────────────────────────────────────────────────────
+# ── 3. Production dependencies only ──────────────────────────────────────────
+FROM node:${NODE_VERSION} AS prod-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+# --ignore-scripts: postinstall needs the Prisma CLI (a dev dependency); the
+# client is already generated and compiled into dist/ by the build stage.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+# ── 4. Migration runner (run once per deploy, before the API) ────────────────
+FROM deps AS migrate
+ENV NODE_ENV=production
+USER node
+CMD ["npx", "prisma", "migrate", "deploy"]
+
+# ── 5. Runtime ───────────────────────────────────────────────────────────────
 FROM node:${NODE_VERSION} AS runtime
 ENV NODE_ENV=production \
     PORT=3000
@@ -25,8 +44,8 @@ WORKDIR /app
 # tini: correct signal forwarding (graceful SIGTERM shutdown) and zombie reaping.
 RUN apk add --no-cache tini
 
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/package.json ./
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 
 USER node

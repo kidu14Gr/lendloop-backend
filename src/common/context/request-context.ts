@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { type AppLocale, DEFAULT_LOCALE } from '../i18n/locale.js';
 
 /**
  * Per-request data available anywhere in the call stack (services, loggers,
@@ -7,6 +8,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  */
 export interface RequestContextStore {
   requestId: string;
+  /** Language resolved for this request (`?lang`, Accept-Language, default). */
+  locale: AppLocale;
 }
 
 const storage = new AsyncLocalStorage<RequestContextStore>();
@@ -22,5 +25,10 @@ export const RequestContext = {
 
   get requestId(): string | undefined {
     return storage.getStore()?.requestId;
+  },
+
+  /** Current request language; `en` outside a request (jobs, scripts). */
+  get locale(): AppLocale {
+    return storage.getStore()?.locale ?? DEFAULT_LOCALE;
   },
 };

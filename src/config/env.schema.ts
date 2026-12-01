@@ -44,6 +44,8 @@ export const envSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default('log'),
 
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** Max Postgres connections per API process. Keep (instances × this) below Postgres max_connections. */
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
 });
 

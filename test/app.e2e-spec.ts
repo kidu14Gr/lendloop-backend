@@ -17,7 +17,11 @@ const echoSchema = z.object({
 class ProbeController {
   @Post('echo')
   echo(@Body({ schema: echoSchema }) body: z.infer<typeof echoSchema>) {
-    return { body, requestId: RequestContext.requestId };
+    return {
+      body,
+      requestId: RequestContext.requestId,
+      locale: RequestContext.locale,
+    };
   }
 
   @Get('app-error')
@@ -53,10 +57,12 @@ describe('HTTP foundation (e2e)', () => {
       expect(res.body.status).toBe('ok');
     });
 
-    it('GET /health/ready → 200 with memory check', async () => {
+    it('GET /health/ready → 200 with database, Redis and memory checks', async () => {
       const res = await request(app.getHttpServer())
         .get('/health/ready')
         .expect(200);
+      expect(res.body.details).toHaveProperty('database.status', 'up');
+      expect(res.body.details).toHaveProperty('redis.status', 'up');
       expect(res.body.details).toHaveProperty('memory_heap.status', 'up');
     });
   });
@@ -79,6 +85,42 @@ describe('HTTP foundation (e2e)', () => {
         path: '/api/v1/nope',
       });
       expect(res.body.requestId).toBe(res.headers['x-request-id']);
+    });
+  });
+
+  describe('language resolution', () => {
+    const echo = () =>
+      request(app.getHttpServer())
+        .post('/api/v1/test-probe/echo')
+        .send({ title: 'Drill', quantity: 1 });
+
+    it('defaults to English', async () => {
+      const res = await echo().expect(201);
+      expect(res.body.locale).toBe('en');
+      expect(res.headers['content-language']).toBe('en');
+    });
+
+    it('uses Accept-Language (the header toggle)', async () => {
+      const res = await echo()
+        .set('Accept-Language', 'am-ET,am;q=0.9,en;q=0.8')
+        .expect(201);
+      expect(res.body.locale).toBe('am');
+      expect(res.headers['content-language']).toBe('am');
+      expect(res.headers.vary).toMatch(/Accept-Language/i);
+    });
+
+    it('lets ?lang= override the header', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/test-probe/echo?lang=am')
+        .set('Accept-Language', 'en')
+        .send({ title: 'Drill', quantity: 1 })
+        .expect(201);
+      expect(res.body.locale).toBe('am');
+    });
+
+    it('falls back to English for unsupported languages', async () => {
+      const res = await echo().set('Accept-Language', 'fr-FR').expect(201);
+      expect(res.body.locale).toBe('en');
     });
   });
 

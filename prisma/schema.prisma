@@ -1,0 +1,768 @@
+// LendLoop database schema (Prisma 7, PostgreSQL 17).
+//
+// Conventions
+// - Tables and columns are snake_case in Postgres (@@map / @map), camelCase in TypeScript.
+// - Primary keys are UUIDv7 (time-ordered → index-friendly, safe to expose in URLs).
+// - Timestamps are timestamptz(3), stored in UTC.
+// - Money is integer minor units (e.g. 15000 = 150.00 ETB) + ISO-4217 currency code.
+// - Every community-owned row carries community_id so more communities can be
+//   added later without a rewrite. Queries are always scoped by it.
+// - Rules Prisma cannot express (CHECK constraints, pg_trgm) live in the
+//   migration SQL; see prisma/migrations/*_init/migration.sql.
+// - Translatable admin content uses a `translations` JSONB column:
+//   { "en": { "name": "...", ... }, "am": { "name": "...", ... } }
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// UI / notification languages. Add a value here (plus translations) to support a new language.
+enum Locale {
+  en
+  am
+}
+
+/// Platform-wide role. SUPER_ADMIN manages all communities and platform settings.
+enum PlatformRole {
+  USER
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+/// Role inside one community. Mapped to permissions in code (Phase 3).
+enum CommunityRole {
+  MEMBER
+  MODERATOR
+  ADMIN
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  SUSPENDED
+  LEFT
+}
+
+/// Which tab a category belongs to.
+enum CategoryScope {
+  RENTAL
+  SHARE
+  BOTH
+}
+
+enum ListingStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum PricingType {
+  FREE
+  PAID
+}
+
+enum PricingPeriod {
+  HOUR
+  DAY
+  WEEK
+}
+
+enum ItemCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  WORN
+}
+
+enum LoanStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  CANCELLED
+  PICKED_UP
+  OVERDUE
+  RETURNED
+  DISPUTED
+}
+
+enum PaymentStatus {
+  NOT_REQUIRED
+  PENDING
+  PAID
+  WAIVED
+  REFUNDED
+}
+
+/// MANUAL = neighbors settle in cash/transfer and the lender confirms in the app.
+/// Real providers are added later behind the PaymentProvider interface.
+enum PaymentProvider {
+  MANUAL
+}
+
+enum SharePostType {
+  NEED
+  OFFER
+}
+
+enum SharePostStatus {
+  OPEN
+  FULFILLED
+  EXPIRED
+  CLOSED
+}
+
+enum ShareResponseStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum ConversationKind {
+  SHARE
+  LOAN
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+  WEB
+}
+
+enum ReportTargetType {
+  USER
+  LISTING
+  SHARE_POST
+  MESSAGE
+  LOAN
+  REVIEW
+}
+
+enum ReportReason {
+  SPAM
+  INAPPROPRIATE
+  FRAUD
+  DAMAGED_ITEM
+  NO_SHOW
+  SAFETY
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Identity & community
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Community {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  name             String   @db.VarChar(120)
+  slug             String   @unique @db.VarChar(80)
+  description      String?
+  city             String?  @db.VarChar(120)
+  /// ISO-3166-1 alpha-2
+  country          String   @default("ET") @db.Char(2)
+  timezone         String   @default("Africa/Addis_Ababa") @db.VarChar(64)
+  /// Default currency offered when members price a listing.
+  currency         String   @default("ETB") @db.Char(3)
+  defaultLocale    Locale   @default(en) @map("default_locale")
+  supportedLocales Locale[] @default([en, am]) @map("supported_locales")
+  isActive         Boolean  @default(true) @map("is_active")
+  /// Community-level knobs (e.g. share post lifetime). Validated by a Zod schema in code.
+  settings         Json     @default("{}")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships   Membership[]
+  inviteCodes   InviteCode[]
+  categories    Category[]
+  listings      Listing[]
+  loans         Loan[]
+  sharePosts    SharePost[]
+  conversations Conversation[]
+  reports       Report[]
+  auditLogs     AuditLog[]
+
+  @@map("communities")
+}
+
+model User {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  /// Clerk user id (user_...). Clerk owns credentials; we never store passwords.
+  clerkId      String       @unique @map("clerk_id") @db.VarChar(64)
+  /// Always stored lower-cased.
+  email        String       @unique @db.VarChar(320)
+  /// E.164 format, e.g. +251911234567
+  phone        String?      @unique @db.VarChar(20)
+  firstName    String?      @map("first_name") @db.VarChar(80)
+  lastName     String?      @map("last_name") @db.VarChar(80)
+  displayName  String       @map("display_name") @db.VarChar(120)
+  avatarUrl    String?      @map("avatar_url")
+  bio          String?      @db.VarChar(500)
+  /// Preferred UI / notification language (header toggle).
+  locale       Locale       @default(en)
+  platformRole PlatformRole @default(USER) @map("platform_role")
+  status       UserStatus   @default(ACTIVE)
+  lastSeenAt   DateTime?    @map("last_seen_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Soft delete / anonymization marker. Rows are never hard-deleted (loan history).
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  memberships         Membership[]           @relation("MembershipUser")
+  reviewedMemberships Membership[]           @relation("MembershipReviewer")
+  inviteCodesCreated  InviteCode[]
+  listings            Listing[]
+  loansAsBorrower     Loan[]                 @relation("LoanBorrower")
+  loansAsLender       Loan[]                 @relation("LoanLender")
+  loanEvents          LoanEvent[]
+  paymentsConfirmed   Payment[]
+  reviewsGiven        Review[]               @relation("ReviewAuthor")
+  reviewsReceived     Review[]               @relation("ReviewSubject")
+  sharePosts          SharePost[]
+  shareResponses      SharePostResponse[]
+  conversations       ConversationParticipant[]
+  messages            Message[]
+  notifications       Notification[]
+  deviceTokens        DeviceToken[]
+  reportsFiled        Report[]               @relation("ReportReporter")
+  reportsResolved     Report[]               @relation("ReportResolver")
+  auditLogs           AuditLog[]
+  settingsUpdated     PlatformSetting[]
+
+  @@index([status])
+  @@map("users")
+}
+
+/// A user's membership in a community. Created PENDING on join request;
+/// a community admin approves (ACTIVE) or rejects it.
+model Membership {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  communityId     String           @map("community_id") @db.Uuid
+  role            CommunityRole    @default(MEMBER)
+  status          MembershipStatus @default(PENDING)
+  /// Address inside the neighborhood, used by admins to verify residency. Visible to admins only.
+  addressLine     String?          @map("address_line") @db.VarChar(255)
+  /// Object-storage key of an uploaded proof-of-residence document (private bucket).
+  proofFileKey    String?          @map("proof_file_key")
+  /// Optional note from the applicant to the admins.
+  applicantNote   String?          @map("applicant_note") @db.VarChar(500)
+  inviteCodeId    String?          @map("invite_code_id") @db.Uuid
+  reviewedById    String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  rejectionReason String?          @map("rejection_reason") @db.VarChar(500)
+  joinedAt        DateTime?        @map("joined_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User        @relation("MembershipUser", fields: [userId], references: [id])
+  community  Community   @relation(fields: [communityId], references: [id])
+  inviteCode InviteCode? @relation(fields: [inviteCodeId], references: [id], onDelete: SetNull)
+  reviewedBy User?       @relation("MembershipReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, communityId])
+  @@index([communityId, status])
+  @@map("memberships")
+}
+
+model InviteCode {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  communityId String    @map("community_id") @db.Uuid
+  code        String    @unique @db.VarChar(32)
+  /// null = unlimited
+  maxUses     Int?      @map("max_uses")
+  usedCount   Int       @default(0) @map("used_count")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  community   Community    @relation(fields: [communityId], references: [id])
+  createdBy   User         @relation(fields: [createdById], references: [id])
+  memberships Membership[]
+
+  @@index([communityId])
+  @@map("invite_codes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Categories & catalog (admin-managed, translated)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Tree of categories. community_id NULL = platform-wide category shared by all communities.
+model Category {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  communityId  String?       @map("community_id") @db.Uuid
+  parentId     String?       @map("parent_id") @db.Uuid
+  slug         String        @unique @db.VarChar(80)
+  scope        CategoryScope @default(RENTAL)
+  /// { "en": { "name": "Power tools", "description"?: "..." }, "am": { ... } }
+  translations Json
+  /// Icon name understood by the web/mobile apps.
+  icon         String?       @db.VarChar(64)
+  sortOrder    Int           @default(0) @map("sort_order")
+  isActive     Boolean       @default(true) @map("is_active")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  community    Community?    @relation(fields: [communityId], references: [id])
+  parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id])
+  children     Category[]    @relation("CategoryTree")
+  catalogItems CatalogItem[]
+  listings     Listing[]
+  sharePosts   SharePost[]
+
+  @@index([parentId])
+  @@index([communityId, scope, isActive])
+  @@map("categories")
+}
+
+/// Template for a common item ("Cordless drill 18V"). Members pick one when
+/// creating a listing to prefill it; the listing is always their own copy.
+model CatalogItem {
+  id                     String         @id @default(uuid(7)) @db.Uuid
+  categoryId             String         @map("category_id") @db.Uuid
+  slug                   String         @unique @db.VarChar(120)
+  /// { "en": { "name": "...", "description"?: "..." }, "am": { ... } }
+  translations           Json
+  imageKey               String?        @map("image_key")
+  suggestedPriceMinor    Int?           @map("suggested_price_minor")
+  suggestedCurrency      String?        @map("suggested_currency") @db.Char(3)
+  suggestedPricingPeriod PricingPeriod? @map("suggested_pricing_period")
+  sortOrder              Int            @default(0) @map("sort_order")
+  isActive               Boolean        @default(true) @map("is_active")
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category Category  @relation(fields: [categoryId], references: [id])
+  listings Listing[]
+
+  @@index([categoryId, isActive])
+  @@map("catalog_items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Rentals tab: listings
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// An item a member offers to lend, free or for a fee. Owned by exactly one user.
+model Listing {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  communityId   String         @map("community_id") @db.Uuid
+  ownerId       String         @map("owner_id") @db.Uuid
+  categoryId    String         @map("category_id") @db.Uuid
+  catalogItemId String?        @map("catalog_item_id") @db.Uuid
+  title         String         @db.VarChar(120)
+  description   String?
+  /// Language the owner wrote in (user content is not auto-translated).
+  language      Locale?
+  condition     ItemCondition  @default(GOOD)
+  status        ListingStatus  @default(ACTIVE)
+  pricingType   PricingType    @default(FREE) @map("pricing_type")
+  /// Required when PAID, must be NULL when FREE (CHECK constraint).
+  priceMinor    Int?           @map("price_minor")
+  currency      String?        @db.Char(3)
+  pricingPeriod PricingPeriod? @map("pricing_period")
+  /// Optional refundable deposit, agreed between neighbors.
+  depositMinor  Int?           @map("deposit_minor")
+  /// How many identical units the owner has.
+  quantity      Int            @default(1)
+  pickupNotes   String?        @map("pickup_notes") @db.VarChar(500)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  community      Community              @relation(fields: [communityId], references: [id])
+  owner          User                   @relation(fields: [ownerId], references: [id])
+  category       Category               @relation(fields: [categoryId], references: [id])
+  catalogItem    CatalogItem?           @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  photos         ListingPhoto[]
+  blockedPeriods ListingBlockedPeriod[]
+  loans          Loan[]
+
+  @@index([communityId, status, createdAt(sort: Desc)])
+  @@index([communityId, categoryId, status])
+  @@index([ownerId])
+  // Fuzzy search that works with Amharic (Ge'ez script) as well as English.
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "listings_title_trgm_idx")
+  @@map("listings")
+}
+
+model ListingPhoto {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  listingId  String   @map("listing_id") @db.Uuid
+  storageKey String   @map("storage_key")
+  width      Int?
+  height     Int?
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@map("listing_photos")
+}
+
+/// Periods the owner marks as unavailable (travelling, using it themselves).
+model ListingBlockedPeriod {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt    DateTime @map("ends_at") @db.Timestamptz(3)
+  reason    String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, startsAt, endsAt])
+  @@map("listing_blocked_periods")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Rentals tab: loans, payments, reviews
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// One borrowing of a listing. Price fields are a snapshot taken at request
+/// time; total_minor is locked when the lender approves and never changes.
+model Loan {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  communityId     String         @map("community_id") @db.Uuid
+  listingId       String         @map("listing_id") @db.Uuid
+  borrowerId      String         @map("borrower_id") @db.Uuid
+  /// Denormalized listing owner at request time (fast "my lendings" queries).
+  lenderId        String         @map("lender_id") @db.Uuid
+  status          LoanStatus     @default(REQUESTED)
+  quantity        Int            @default(1)
+  startsAt        DateTime       @map("starts_at") @db.Timestamptz(3)
+  endsAt          DateTime       @map("ends_at") @db.Timestamptz(3)
+  borrowerMessage String?        @map("borrower_message") @db.VarChar(1000)
+  pricingType     PricingType    @map("pricing_type")
+  priceMinor      Int?           @map("price_minor")
+  currency        String?        @db.Char(3)
+  pricingPeriod   PricingPeriod? @map("pricing_period")
+  depositMinor    Int?           @map("deposit_minor")
+  totalMinor      Int?           @map("total_minor")
+  paymentStatus   PaymentStatus  @default(NOT_REQUIRED) @map("payment_status")
+  decidedAt       DateTime?      @map("decided_at") @db.Timestamptz(3)
+  rejectionReason String?        @map("rejection_reason") @db.VarChar(500)
+  pickedUpAt      DateTime?      @map("picked_up_at") @db.Timestamptz(3)
+  returnedAt      DateTime?      @map("returned_at") @db.Timestamptz(3)
+  cancelledAt     DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  community    Community     @relation(fields: [communityId], references: [id])
+  listing      Listing       @relation(fields: [listingId], references: [id])
+  borrower     User          @relation("LoanBorrower", fields: [borrowerId], references: [id])
+  lender       User          @relation("LoanLender", fields: [lenderId], references: [id])
+  events       LoanEvent[]
+  payments     Payment[]
+  reviews      Review[]
+  conversation Conversation?
+
+  @@index([communityId, status])
+  @@index([listingId, status, startsAt, endsAt])
+  @@index([borrowerId, status])
+  @@index([lenderId, status])
+  @@index([status, endsAt])
+  @@map("loans")
+}
+
+/// Append-only history of loan status changes (who, when, why). Used for disputes.
+model LoanEvent {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  loanId     String      @map("loan_id") @db.Uuid
+  fromStatus LoanStatus? @map("from_status")
+  toStatus   LoanStatus  @map("to_status")
+  /// NULL = system (e.g. overdue job).
+  actorId    String?     @map("actor_id") @db.Uuid
+  note       String?     @db.VarChar(500)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  loan  Loan  @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([loanId, createdAt])
+  @@map("loan_events")
+}
+
+model Payment {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  loanId        String          @map("loan_id") @db.Uuid
+  provider      PaymentProvider @default(MANUAL)
+  amountMinor   Int             @map("amount_minor")
+  currency      String          @db.Char(3)
+  status        PaymentStatus   @default(PENDING)
+  /// Provider transaction id (future online payments).
+  externalRef   String?         @map("external_ref") @db.VarChar(128)
+  paidAt        DateTime?       @map("paid_at") @db.Timestamptz(3)
+  confirmedById String?         @map("confirmed_by_id") @db.Uuid
+  note          String?         @db.VarChar(500)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  loan        Loan  @relation(fields: [loanId], references: [id])
+  confirmedBy User? @relation(fields: [confirmedById], references: [id], onDelete: SetNull)
+
+  @@index([loanId])
+  @@unique([provider, externalRef])
+  @@map("payments")
+}
+
+/// Borrower and lender each rate the other once per loan.
+model Review {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  loanId     String   @map("loan_id") @db.Uuid
+  reviewerId String   @map("reviewer_id") @db.Uuid
+  revieweeId String   @map("reviewee_id") @db.Uuid
+  /// 1–5 (CHECK constraint)
+  rating     Int      @db.SmallInt
+  comment    String?  @db.VarChar(1000)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  loan     Loan @relation(fields: [loanId], references: [id])
+  reviewer User @relation("ReviewAuthor", fields: [reviewerId], references: [id])
+  reviewee User @relation("ReviewSubject", fields: [revieweeId], references: [id])
+
+  @@unique([loanId, reviewerId])
+  @@index([revieweeId, createdAt(sort: Desc)])
+  @@map("reviews")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Neighbor Share tab: free, casual household sharing
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// "I need 10 cups tonight" (NEED) or "Large pot available" (OFFER). Always free; expires.
+model SharePost {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  communityId String          @map("community_id") @db.Uuid
+  authorId    String          @map("author_id") @db.Uuid
+  type        SharePostType
+  categoryId  String?         @map("category_id") @db.Uuid
+  title       String          @db.VarChar(120)
+  body        String?         @db.VarChar(2000)
+  language    Locale?
+  quantity    Int?
+  /// For NEED posts: when the author needs it by.
+  neededBy    DateTime?       @map("needed_by") @db.Timestamptz(3)
+  status      SharePostStatus @default(OPEN)
+  expiresAt   DateTime        @map("expires_at") @db.Timestamptz(3)
+  closedAt    DateTime?       @map("closed_at") @db.Timestamptz(3)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?       @map("deleted_at") @db.Timestamptz(3)
+
+  community Community           @relation(fields: [communityId], references: [id])
+  author    User                @relation(fields: [authorId], references: [id])
+  category  Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  responses SharePostResponse[]
+
+  @@index([communityId, status, createdAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@index([authorId])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "share_posts_title_trgm_idx")
+  @@map("share_posts")
+}
+
+/// A neighbor answering a post ("I have it" / "I'd like it"). Accepting opens a chat.
+/// lent_at / returned_at are the optional light "Lent / Returned" taps.
+model SharePostResponse {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  postId      String              @map("post_id") @db.Uuid
+  responderId String              @map("responder_id") @db.Uuid
+  message     String?             @db.VarChar(1000)
+  status      ShareResponseStatus @default(PENDING)
+  lentAt      DateTime?           @map("lent_at") @db.Timestamptz(3)
+  returnedAt  DateTime?           @map("returned_at") @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  post         SharePost     @relation(fields: [postId], references: [id])
+  responder    User          @relation(fields: [responderId], references: [id])
+  conversation Conversation?
+
+  @@unique([postId, responderId])
+  @@index([responderId])
+  @@map("share_post_responses")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Chat
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A private thread between neighbors, attached to a share response or a loan.
+model Conversation {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  communityId     String           @map("community_id") @db.Uuid
+  kind            ConversationKind
+  shareResponseId String?          @unique @map("share_response_id") @db.Uuid
+  loanId          String?          @unique @map("loan_id") @db.Uuid
+  lastMessageAt   DateTime?        @map("last_message_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  community     Community                 @relation(fields: [communityId], references: [id])
+  shareResponse SharePostResponse?        @relation(fields: [shareResponseId], references: [id])
+  loan          Loan?                     @relation(fields: [loanId], references: [id])
+  participants  ConversationParticipant[]
+  messages      Message[]
+
+  @@index([communityId, lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  conversationId String    @map("conversation_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  lastReadAt     DateTime? @map("last_read_at") @db.Timestamptz(3)
+  joinedAt       DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  senderId       String    @map("sender_id") @db.Uuid
+  body           String    @db.VarChar(4000)
+  attachmentKey  String?   @map("attachment_key")
+  editedAt       DateTime? @map("edited_at") @db.Timestamptz(3)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@map("messages")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// In-app notification. Text is rendered by the client (or by the email/push
+/// sender) in the recipient's language from `type` + `data`.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// e.g. "loan.requested", "share.response.accepted"
+  type      String    @db.VarChar(64)
+  data      Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+/// Expo / web push token for a user's device.
+model DeviceToken {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  token      String         @unique
+  platform   DevicePlatform
+  lastUsedAt DateTime       @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Moderation, audit, settings
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Report {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  communityId  String           @map("community_id") @db.Uuid
+  reporterId   String           @map("reporter_id") @db.Uuid
+  targetType   ReportTargetType @map("target_type")
+  targetId     String           @map("target_id") @db.Uuid
+  reason       ReportReason
+  description  String?          @db.VarChar(2000)
+  status       ReportStatus     @default(OPEN)
+  resolvedById String?          @map("resolved_by_id") @db.Uuid
+  resolution   String?          @db.VarChar(2000)
+  resolvedAt   DateTime?        @map("resolved_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  community  Community @relation(fields: [communityId], references: [id])
+  reporter   User      @relation("ReportReporter", fields: [reporterId], references: [id])
+  resolvedBy User?     @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([communityId, status, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("reports")
+}
+
+/// Append-only record of security-relevant and admin actions.
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  communityId String?  @map("community_id") @db.Uuid
+  /// NULL = system action.
+  actorId     String?  @map("actor_id") @db.Uuid
+  /// e.g. "membership.approved", "listing.removed", "settings.updated"
+  action      String   @db.VarChar(64)
+  entityType  String   @map("entity_type") @db.VarChar(64)
+  entityId    String?  @map("entity_id") @db.VarChar(64)
+  metadata    Json     @default("{}")
+  requestId   String?  @map("request_id") @db.VarChar(128)
+  ipAddress   String?  @map("ip_address") @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  community Community? @relation(fields: [communityId], references: [id])
+  actor     User?      @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([communityId, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+/// Platform-wide key/value settings editable by super admins (e.g. "share.defaultLifetimeHours").
+model PlatformSetting {
+  key         String   @id @db.VarChar(100)
+  value       Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("platform_settings")
+}

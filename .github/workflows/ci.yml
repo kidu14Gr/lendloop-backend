@@ -37,7 +37,7 @@ jobs:
 
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://lendloop:lendloop@localhost:5432/lendloop_test?schema=public
+      DATABASE_URL: postgresql://lendloop:lendloop@localhost:5432/lendloop_test
       REDIS_URL: redis://localhost:6379
 
     steps:

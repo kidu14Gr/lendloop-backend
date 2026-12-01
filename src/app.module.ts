@@ -9,6 +9,8 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware.js';
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { validateEnv } from './config/env.schema.js';
+import { PrismaModule } from './infra/prisma/prisma.module.js';
+import { RedisModule } from './infra/redis/redis.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -18,6 +20,10 @@ import { HealthModule } from './modules/health/health.module.js';
       cache: true,
       validate: validateEnv,
     }),
+
+    // ── Infrastructure ──
+    PrismaModule,
+    RedisModule,
 
     // ── Feature modules ──
     HealthModule,

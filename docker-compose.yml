@@ -1,7 +1,7 @@
 # Local development infrastructure.
 #
 #   docker compose up -d                 → Postgres + Redis (run the API on the host: npm run start:dev)
-#   docker compose --profile app up -d   → also builds and runs the API container (production image)
+#   docker compose --profile app up -d   → also runs migrations, then the API container (production image)
 #
 # Values come from .env (copy .env.example). Production uses docker-compose.prod.yml (Phase 11).
 
@@ -40,18 +40,34 @@ services:
       timeout: 3s
       retries: 10
 
+  # One-off: applies pending Prisma migrations, then exits. The API waits for it.
+  migrate:
+    profiles: ['app']
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lendloop}:${POSTGRES_PASSWORD:-lendloop}@postgres:5432/${POSTGRES_DB:-lendloop}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     profiles: ['app']
-    build: .
+    build:
+      context: .
+      target: runtime
     restart: unless-stopped
     env_file: .env
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-lendloop}:${POSTGRES_PASSWORD:-lendloop}@postgres:5432/${POSTGRES_DB:-lendloop}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lendloop}:${POSTGRES_PASSWORD:-lendloop}@postgres:5432/${POSTGRES_DB:-lendloop}
       REDIS_URL: redis://redis:6379
     ports:
       - '127.0.0.1:${PORT:-3000}:3000'
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:

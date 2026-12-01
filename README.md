@@ -13,8 +13,9 @@ The stack, structure, conventions and decisions are in [docs/ARCHITECTURE.md](do
 
 ```bash
 cp .env.example .env          # adjust if needed; validated at startup
-npm ci
+npm ci                        # also generates the Prisma client
 docker compose up -d          # Postgres + Redis
+npm run db:deploy             # apply database migrations
 npm run start:dev             # API on http://localhost:3000 (watch mode)
 ```
 
@@ -41,25 +42,38 @@ npm run start:dev             # API on http://localhost:3000 (watch mode)
 | `npm run format`      | Prettier write                                    |
 | `npm run verify`      | Everything CI runs, locally                       |
 
+## Database
+
+| Command                                 | Purpose                                                 |
+| --------------------------------------- | ------------------------------------------------------- |
+| `npm run db:migrate -- --name <change>` | Create and apply a migration after editing the schema   |
+| `npm run db:generate`                   | Regenerate the Prisma client (run after schema changes) |
+| `npm run db:deploy`                     | Apply pending migrations (CI/production)                |
+| `npm run db:status`                     | Show which migrations are applied                       |
+| `npm run db:studio`                     | Browse data in Prisma Studio                            |
+| `npm run db:reset`                      | Drop and recreate the dev database (destroys data)      |
+
+E2E tests use a separate `lendloop_test` database, which is created and migrated automatically. They refuse to run against any database whose name doesn't end with `_test`.
+
 ## Running the production image locally
 
 ```bash
-docker compose --profile app up -d --build
+docker compose --profile app up -d --build   # runs migrations first, then the API
 curl localhost:3000/health/ready
 ```
 
-The image is multi-stage, runs as a non-root user under `tini`, and logs JSON lines to stdout.
+The image is multi-stage, runs as a non-root user under `tini`, and logs JSON lines to stdout. Migrations run as a separate one-off container (`--target migrate`), so the runtime image doesn't need the Prisma CLI.
 
 ## Project status
 
 The project is built phase by phase. Each phase is reviewed before the next one starts.
 
 1. ✅ Project foundation (structure, config, errors, logging, health, Docker, CI)
-2. Database (Prisma schema, migrations) and i18n base
+2. ✅ Database (Prisma schema, migrations) and i18n base
 3. Identity (Clerk) and roles and permissions
 4. Communities and membership approval
 5. Categories and catalog (EN/AM)
-6. Listings (rental and share), photos, search
+6. Listings (Rentals tab), photos, search
 7. Rental loans, manual payments, reviews
 8. Neighbor Share board and chat
 9. Notifications and background jobs
