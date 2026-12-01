@@ -25,7 +25,8 @@ export type LoanAction =
   | 'return'
   | 'dispute'
   | 'resolve'
-  | 'mark_overdue';
+  | 'mark_overdue'
+  | 'expire';
 
 export type LoanRole = 'borrower' | 'lender' | 'moderator' | 'system';
 
@@ -77,6 +78,8 @@ const TRANSITIONS: readonly Transition[] = [
     from: ['PICKED_UP'],
     to: ['OVERDUE'],
   },
+  // Requests not answered before their start time.
+  { action: 'expire', role: 'system', from: ['REQUESTED'], to: ['CANCELLED'] },
 ];
 
 /** Statuses in which the item is (or will be) out with the borrower. */

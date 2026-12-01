@@ -14,6 +14,7 @@ import {
   UPLOAD_POLICIES,
 } from '../../infra/storage/upload-policy.js';
 import { AuditService } from '../audit/audit.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { parseCommunitySettings } from './communities.schemas.js';
 import { InviteCodesService } from './invite-codes.service.js';
 import {
@@ -107,6 +108,7 @@ export class MembershipsService {
     private readonly audit: AuditService,
     private readonly inviteCodes: InviteCodesService,
     private readonly storage: ObjectStorage,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private readonly logger = new Logger(MembershipsService.name);
@@ -178,6 +180,7 @@ export class MembershipsService {
         );
         return saved;
       });
+      await this.notifyAdminsOfApplication(communityId, userId, membership.id);
       return toOwnView(membership);
     } catch (error) {
       // Two simultaneous first applications: the second hits the unique key.
@@ -395,6 +398,21 @@ export class MembershipsService {
       );
       return result;
     });
+    if (action === 'approve' || action === 'reject') {
+      const community = await this.prisma.community.findUnique({
+        where: { id: communityId },
+        select: { name: true },
+      });
+      await this.notifications.notify(
+        [updated.userId],
+        action === 'approve' ? 'membership.approved' : 'membership.rejected',
+        {
+          communityId,
+          communityName: community?.name,
+          membershipId: updated.id,
+        },
+      );
+    }
     return this.getAdminView(updated.id);
   }
 
@@ -453,6 +471,39 @@ export class MembershipsService {
   }
 
   // ── Helpers ────────────────────────────────────────────────────
+
+  /** Tells the community's admins a new application is waiting. */
+  private async notifyAdminsOfApplication(
+    communityId: string,
+    applicantId: string,
+    membershipId: string,
+  ): Promise<void> {
+    const [admins, community, applicant] = await Promise.all([
+      this.prisma.membership.findMany({
+        where: { communityId, role: 'ADMIN', status: 'ACTIVE' },
+        select: { userId: true },
+      }),
+      this.prisma.community.findUnique({
+        where: { id: communityId },
+        select: { name: true },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: applicantId },
+        select: { displayName: true },
+      }),
+    ]);
+    await this.notifications.notify(
+      admins.map((a) => a.userId),
+      'membership.applied',
+      {
+        communityId,
+        communityName: community?.name,
+        actorName: applicant?.displayName,
+        membershipId,
+      },
+      { exclude: applicantId },
+    );
+  }
 
   private async getAdminView(id: string) {
     const membership = await this.prisma.membership.findUniqueOrThrow({

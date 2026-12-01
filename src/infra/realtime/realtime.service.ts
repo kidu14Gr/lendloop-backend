@@ -11,6 +11,9 @@ export interface RealtimeEvent {
 type Listener = (event: RealtimeEvent) => void;
 
 const channelFor = (userId: string) => `rt:user:${userId}`;
+const presenceKey = (userId: string) => `rt:online:${userId}`;
+/** A stream counts as open this long after its last heartbeat. */
+const PRESENCE_TTL_MS = 60_000;
 
 /**
  * Per-user event fan-out over Redis pub/sub, so it works with any number of
@@ -65,6 +68,35 @@ export class RealtimeService implements OnModuleDestroy {
         await subscriber.unsubscribe(channel).catch(() => undefined);
       }
     };
+  }
+
+  // ── Presence: is the user looking at the app right now? ──
+  // A hash of connectionId → expiry, refreshed by each stream's heartbeat,
+  // so it works across instances and survives crashed connections.
+
+  async markOnline(userId: string, connectionId: string): Promise<void> {
+    const key = presenceKey(userId);
+    await this.redis
+      .multi()
+      .hset(key, connectionId, String(Date.now() + PRESENCE_TTL_MS))
+      .pexpire(key, PRESENCE_TTL_MS * 2)
+      .exec()
+      .catch(() => undefined);
+  }
+
+  async markOffline(userId: string, connectionId: string): Promise<void> {
+    await this.redis
+      .hdel(presenceKey(userId), connectionId)
+      .catch(() => undefined);
+  }
+
+  /** True if the user has an open, live event stream on any instance. */
+  async isOnline(userId: string): Promise<boolean> {
+    const connections = await this.redis
+      .hgetall(presenceKey(userId))
+      .catch(() => ({}));
+    const now = Date.now();
+    return Object.values(connections).some((expiry) => Number(expiry) > now);
   }
 
   async onModuleDestroy(): Promise<void> {

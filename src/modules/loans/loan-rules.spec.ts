@@ -23,6 +23,7 @@ describe('loan rules', () => {
     ['dispute', 'borrower', 'RETURNED', 'DISPUTED'],
     ['dispute', 'lender', 'OVERDUE', 'DISPUTED'],
     ['mark_overdue', 'system', 'PICKED_UP', 'OVERDUE'],
+    ['expire', 'system', 'REQUESTED', 'CANCELLED'],
   ] as const)('%s by %s: %s → %s', (action, role, from, to) => {
     expect(nextLoanStatus(action, role, from)).toBe(to);
   });

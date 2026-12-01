@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Controller, type MessageEvent, Sse } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Observable } from 'rxjs';
@@ -25,6 +26,8 @@ export class RealtimeController {
     return new Observable<MessageEvent>((subscriber) => {
       let unsubscribe: (() => Promise<void>) | undefined;
       let closed = false;
+      const connectionId = randomUUID();
+      void this.realtime.markOnline(user.id, connectionId);
 
       void this.realtime
         .subscribe(user.id, (event) =>
@@ -37,15 +40,16 @@ export class RealtimeController {
         })
         .catch((error: unknown) => subscriber.error(error));
 
-      const heartbeat = setInterval(
-        () => subscriber.next({ type: 'ping', data: {} }),
-        HEARTBEAT_MS,
-      );
+      const heartbeat = setInterval(() => {
+        subscriber.next({ type: 'ping', data: {} });
+        void this.realtime.markOnline(user.id, connectionId);
+      }, HEARTBEAT_MS);
 
       return () => {
         closed = true;
         clearInterval(heartbeat);
         void unsubscribe?.();
+        void this.realtime.markOffline(user.id, connectionId);
       };
     });
   }

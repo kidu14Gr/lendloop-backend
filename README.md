@@ -90,6 +90,19 @@ docker compose --profile app run --rm migrate npx prisma db seed
    docker compose exec postgres psql -U lendloop -c "UPDATE users SET platform_role='SUPER_ADMIN' WHERE email='you@example.com';"
    ```
 
+## Before launch (checklist)
+
+Nothing here is needed for local development:
+
+- **Email:** create a Resend (or similar) account, verify your sending domain (DNS records), then set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM`.
+- **Browser push:** run `npx web-push generate-vapid-keys` once, and set `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` and `WEB_PUSH_SUBJECT` (`mailto:` your support address).
+- **Mobile push** (when the Expo app ships):
+  - Create a Firebase project and upload its FCM V1 service-account key to Expo (EAS), for Android.
+  - Add an Apple Developer account, for iOS; Expo manages the keys.
+  - Optionally set `EXPO_ACCESS_TOKEN`.
+- **Storage:** create the production bucket (R2 or S3), keep it private, allow the web origin in its CORS settings for `PUT`, and set the `STORAGE_*` variables.
+- **Clerk:** production keys, the webhook endpoint, and `CLERK_JWT_KEY`.
+
 ## Running the production image locally
 
 ```bash
@@ -111,6 +124,6 @@ The project is built phase by phase. Each phase is reviewed before the next one 
 6. ✅ Listings (Rentals tab), photos, search
 7. ✅ Rental loans, manual payments, reviews
 8. ✅ Neighbor Share board and chat
-9. Notifications and background jobs
+9. ✅ Notifications and background jobs
 10. Admin and moderation
 11. Hardening and production deployment

@@ -209,6 +209,7 @@ export class UsersService {
       avatarUrl: user.avatarUrl,
       bio: user.bio,
       locale: user.locale,
+      emailNotifications: user.emailNotifications,
       platformRole: user.platformRole,
       createdAt: user.createdAt,
       permissions: platformPermissionsFor(user.platformRole),

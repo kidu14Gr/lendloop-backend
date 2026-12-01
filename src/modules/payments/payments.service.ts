@@ -11,6 +11,7 @@ import type {
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { amountPaid, LoansService } from '../loans/loans.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 /** Loans whose rental fee can be recorded (approved or later, not voided). */
 const PAYABLE: Loan['status'][] = [
@@ -49,6 +50,7 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly loans: LoansService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(user: User, loanId: string) {
@@ -67,7 +69,7 @@ export class PaymentsService {
     input: { amountMinor: number; paidAt?: string; note?: string },
   ) {
     const loan = await this.lenderLoan(user, loanId);
-    return this.prisma.$transaction(async (tx) => {
+    const view = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "loans" WHERE "id" = ${loanId}::uuid FOR UPDATE`;
       const payments = await tx.payment.findMany({ where: { loanId } });
       const remaining = (loan.totalMinor ?? 0) - amountPaid(payments);
@@ -111,6 +113,17 @@ export class PaymentsService {
       );
       return toView(payment);
     });
+    const listing = await this.prisma.listing.findUnique({
+      where: { id: loan.listingId },
+      select: { title: true },
+    });
+    await this.notifications.notify([loan.borrowerId], 'payment.recorded', {
+      loanId,
+      communityId: loan.communityId,
+      listingTitle: listing?.title,
+      actorName: user.displayName,
+    });
+    return view;
   }
 
   /** The lender lets the borrower off (e.g. a favour between neighbors). */

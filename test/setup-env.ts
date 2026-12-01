@@ -12,3 +12,5 @@ process.env.CLERK_WEBHOOK_SIGNING_SECRET ??= `whsec_${Buffer.from(
 process.env.STORAGE_BUCKET ??= 'lendloop-test';
 process.env.STORAGE_ACCESS_KEY_ID ??= 'test';
 process.env.STORAGE_SECRET_ACCESS_KEY ??= 'test-secret';
+// No scheduled jobs in tests; tests call the job functions directly.
+process.env.JOBS_ENABLED ??= 'false';

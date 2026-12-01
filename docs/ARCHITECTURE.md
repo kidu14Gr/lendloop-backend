@@ -51,9 +51,8 @@ lendloop-backend/
 │  │  ├─ prisma/                 ✅ PrismaService (pg adapter, pool, timeouts)
 │  │  ├─ redis/                  ✅ shared Redis client
 │  │  ├─ realtime/               ✅ per-user live events: Redis pub/sub + SSE stream (GET /events)
-│  │  ├─ queue/                     BullMQ registration (Phase 9)
+│  │  ├─ queue/                  ✅ BullMQ connection + queues (notifications, maintenance)
 │  │  ├─ storage/                ✅ ObjectStorage (S3-compatible via @nestjs/storage), signed upload/download URLs
-│  │  ├─ mail/  push/               email and Expo push transports (Phase 9)
 │  │
 │  ├─ modules/                   one folder per business capability
 │  │  ├─ health/                 ✅ /health/live, /health/ready (database, Redis, memory)
@@ -68,10 +67,10 @@ lendloop-backend/
 │  │  ├─ reviews/                ✅ ratings both ways after return, user rating summary
 │  │  ├─ share-board/            ✅ Neighbor Share tab: NEED/OFFER posts, responses, lent/returned, expiry
 │  │  ├─ chat/                   ✅ conversations (per share response / loan), messages, read receipts
-│  │  ├─ notifications/             in-app + email + push, per-recipient language (Phase 9)
+│  │  ├─ notifications/          ✅ in-app + push (Web Push, Expo) + email, per-recipient language, devices
 │  │  ├─ reports/  admin/  settings/  moderation and admin dashboard API (Phase 10)
 │  │
-│  ├─ jobs/                         BullMQ processors: expiry, reminders, overdue (Phase 8–9)
+│  ├─ jobs/                      ✅ scheduled maintenance: overdue, reminders, expiry, cleanup
 │  └─ generated/                 ✅ Prisma client output (git-ignored, `npm run db:generate`)
 │
 ├─ prisma/                       ✅ schema.prisma, migrations/, seed.ts + seed/ (loader) + seed-data/ (JSON)
@@ -279,6 +278,32 @@ REQUESTED ──approve──► APPROVED ──pickup──► PICKED_UP ──
   - Event types: `message.created`, `message.deleted`, `conversation.read`, `conversation.created` and `share.response.updated`, plus `ready` on connect and a `ping` every 25 s.
   - `RealtimeService` publishes to Redis channel `rt:user:<id>`. Each API instance holds one subscriber connection and forwards events to its local streams, so it works with several instances.
   - Phase 9 notifications use the same channel.
+
+## Notifications and background jobs
+
+- **One call from feature code:** `NotificationsService.notify(userIds, type, data)`. The actor is excluded, and notifying never fails the action that caused it.
+- **One catalog:** `notification-types.ts` lists every type, which channels it uses, and its English and Amharic text.
+  - Rows store only `type` and `data`. Text is rendered per recipient (push, email) or per request (bell list), so switching language also translates past notifications.
+- **Channels:**
+  - **In-app:** a `notifications` row plus a live `notification.created` event on the user's stream. Endpoints: list, unread count, read, read all.
+  - **Push** to every registered device (`POST /me/devices`):
+    - **Browsers** use standard Web Push with our VAPID keys (`web-push`; no Firebase). The frontend gets the public key from `GET /notifications/web-push/public-key`.
+    - **Phones** use Expo's push API (Expo forwards to Apple and Google). Firebase exists only on Expo's side, at mobile launch.
+    - Unsubscribed devices are deleted automatically.
+    - Chat pushes are skipped while the recipient has a live stream open. Presence is a Redis hash of connection → expiry, refreshed by the heartbeat.
+  - **Email:** `EMAIL_PROVIDER=log` prints emails in development; `resend` sends through Resend. Users can opt out with `emailNotifications`.
+- **Delivery:** push and email are queued (BullMQ queue `notifications`, 3 attempts with exponential backoff) and sent by `NotificationsProcessor`, so a slow provider never slows a request. Tests use an inline dispatcher and fake senders.
+- **Scheduled jobs** use BullMQ job schedulers, so each run happens once across all instances, and every task is idempotent:
+
+  | Job | Every | What it does |
+  | --- | --- | --- |
+  | `loans.mark-overdue` | 15 min | PICKED_UP past the end date → OVERDUE, notifies both parties |
+  | `loans.return-reminders` | 30 min | One "return due" reminder within 24 h of the end (`return_reminder_sent_at`) |
+  | `loans.expire-requests` | 1 h | REQUESTED past the start time → CANCELLED (system), notifies the borrower |
+  | `share.expire-posts` | 1 h | OPEN posts past `expires_at` → EXPIRED, notifies the author |
+  | `notifications.cleanup` | 1 day | Deletes read notifications older than 90 days |
+
+  `JOBS_ENABLED=false` turns the schedules off (tests call the task functions directly). Queue keys are prefixed per environment (`lendloop:<NODE_ENV>`).
 
 ## Request pipeline
 

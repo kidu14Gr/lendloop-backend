@@ -17,6 +17,7 @@ import { localize } from '../catalog/localize.js';
 import { ChatService } from '../chat/chat.service.js';
 import { parseCommunitySettings } from '../communities/communities.schemas.js';
 import type { ListingActor } from '../listings/listing-actor.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type {
   CreateSharePostInput,
   ListSharePostsQuery,
@@ -122,6 +123,7 @@ export class ShareBoardService {
     private readonly chat: ChatService,
     private readonly realtime: RealtimeService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Posts ──────────────────────────────────────────────────────
@@ -395,6 +397,23 @@ export class ShareBoardService {
         },
       });
     }
+    if (result.created || result.response.status === 'PENDING') {
+      const responder = await this.prisma.user.findUnique({
+        where: { id: actor.userId },
+        select: { displayName: true },
+      });
+      await this.notifications.notify(
+        [post.authorId],
+        'share.response.created',
+        {
+          postId,
+          communityId,
+          postTitle: post.title,
+          actorName: responder?.displayName,
+          conversationId: result.conversationId ?? undefined,
+        },
+      );
+    }
     return this.responseView(result.response.id);
   }
 
@@ -447,6 +466,22 @@ export class ShareBoardService {
       type: 'share.response.updated',
       data: { postId, shareResponseId: responseId, action },
     });
+    if (action === 'accept') {
+      const author = await this.prisma.user.findUnique({
+        where: { id: actor.userId },
+        select: { displayName: true },
+      });
+      await this.notifications.notify(
+        [response.responderId],
+        'share.response.accepted',
+        {
+          postId,
+          communityId,
+          postTitle: post.title,
+          actorName: author?.displayName,
+        },
+      );
+    }
     return this.responseView(responseId);
   }
 
@@ -455,11 +490,26 @@ export class ShareBoardService {
    * (Reads already treat them as expired; this keeps the table tidy.)
    */
   async expireDue(now = new Date()): Promise<number> {
-    const { count } = await this.prisma.sharePost.updateMany({
+    const due = await this.prisma.sharePost.findMany({
       where: { status: 'OPEN', expiresAt: { lte: now } },
-      data: { status: 'EXPIRED' },
+      select: { id: true, authorId: true, communityId: true, title: true },
+      take: 1000,
     });
-    return count;
+    let expired = 0;
+    for (const post of due) {
+      const { count } = await this.prisma.sharePost.updateMany({
+        where: { id: post.id, status: 'OPEN' },
+        data: { status: 'EXPIRED' },
+      });
+      if (!count) continue;
+      expired++;
+      await this.notifications.notify([post.authorId], 'share.post.expired', {
+        postId: post.id,
+        communityId: post.communityId,
+        postTitle: post.title,
+      });
+    }
+    return expired;
   }
 
   // ── Helpers ────────────────────────────────────────────────────

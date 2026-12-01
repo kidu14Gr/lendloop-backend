@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RealtimeService } from '../../infra/realtime/realtime.service.js';
 import { LoansService } from '../loans/loans.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 const conversationInclude = {
   participants: {
@@ -70,6 +71,7 @@ export class ChatService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
     private readonly loans: LoansService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Creating conversations ─────────────────────────────────────
@@ -250,6 +252,17 @@ export class ChatService {
       return created;
     });
     const view = toMessageView(message);
+    // Push only (skipped automatically while the recipient has the app open).
+    await this.notifications.notify(
+      participants,
+      'chat.message',
+      {
+        conversationId,
+        actorName: user.displayName,
+        messagePreview: body.length > 120 ? `${body.slice(0, 117)}…` : body,
+      },
+      { exclude: user.id },
+    );
     await this.realtime.publish(participants, {
       type: 'message.created',
       data: view,

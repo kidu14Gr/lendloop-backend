@@ -11,6 +11,8 @@ export const updateMeSchema = z
     bio: z.string().trim().max(500).nullable().optional(),
     /** Saved language: used for notifications and when the app sends no Accept-Language. */
     locale: z.enum(SUPPORTED_LOCALES).optional(),
+    /** Turn notification emails on or off. */
+    emailNotifications: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Provide at least one field to update',

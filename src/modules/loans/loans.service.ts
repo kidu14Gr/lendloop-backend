@@ -18,6 +18,8 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ObjectStorage } from '../../infra/storage/object-storage.js';
 import { AuditService } from '../audit/audit.service.js';
 import { hasCommunityPermission, Permission } from '../auth/permissions.js';
+import type { NotificationTypeKey } from '../notifications/notification-types.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { UsersService } from '../users/users.service.js';
 import { MAX_TOTAL_MINOR, quoteLoan } from './loan-pricing.js';
 import {
@@ -111,6 +113,7 @@ export class LoansService {
     private readonly storage: ObjectStorage,
     private readonly users: UsersService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Borrower: request ──────────────────────────────────────────
@@ -206,6 +209,7 @@ export class LoansService {
       });
       return created;
     });
+    await this.notifyLoan(loan.id, 'loan.requested', [loan.lenderId], user);
     return this.get(user, loan.id);
   }
 
@@ -352,7 +356,7 @@ export class LoansService {
   async act(
     user: User,
     loanId: string,
-    action: Exclude<LoanAction, 'resolve' | 'mark_overdue'>,
+    action: Exclude<LoanAction, 'resolve' | 'mark_overdue' | 'expire'>,
     note?: string,
   ) {
     const { loan, role } = await this.access(user, loanId);
@@ -445,6 +449,18 @@ export class LoansService {
 
       await this.applyTransition(tx, loan, action, role, data, user.id, note);
     });
+    const counterpart = role === 'borrower' ? loan.lenderId : loan.borrowerId;
+    const notification: Partial<
+      Record<typeof action, [NotificationTypeKey, string[]]>
+    > = {
+      approve: ['loan.approved', [loan.borrowerId]],
+      reject: ['loan.rejected', [loan.borrowerId]],
+      cancel: ['loan.cancelled', [counterpart]],
+      return: ['loan.returned', [loan.borrowerId]],
+      dispute: ['loan.disputed', [counterpart]],
+    };
+    const target = notification[action];
+    if (target) await this.notifyLoan(loanId, target[0], target[1], user);
     return this.get(user, loanId);
   }
 
@@ -488,6 +504,12 @@ export class LoansService {
         tx,
       );
     });
+    await this.notifyLoan(
+      loanId,
+      'loan.resolved',
+      [loan.borrowerId, loan.lenderId],
+      user,
+    );
     return this.get(user, loanId);
   }
 
@@ -523,11 +545,124 @@ export class LoansService {
         }
         return count;
       });
+      if (await this.isStatus(id, 'OVERDUE')) {
+        const parties = await this.prisma.loan.findUniqueOrThrow({
+          where: { id },
+          select: { borrowerId: true, lenderId: true },
+        });
+        await this.notifyLoan(id, 'loan.overdue', [
+          parties.borrowerId,
+          parties.lenderId,
+        ]);
+      }
     }
     return changed;
   }
 
+  /**
+   * Background job: requests the owner didn't answer before the start time
+   * are cancelled (the borrower is told and can request new dates).
+   */
+  async expireStaleRequests(now = new Date()): Promise<number> {
+    const stale = await this.prisma.loan.findMany({
+      where: { status: 'REQUESTED', startsAt: { lte: now } },
+      select: { id: true, borrowerId: true },
+      take: 500,
+    });
+    let changed = 0;
+    for (const loan of stale) {
+      const count = await this.prisma.$transaction(async (tx) => {
+        const result = await tx.loan.updateMany({
+          where: { id: loan.id, status: 'REQUESTED' },
+          data: {
+            status: nextLoanStatus('expire', 'system', 'REQUESTED'),
+            cancelledAt: now,
+          },
+        });
+        if (result.count) {
+          await tx.loanEvent.create({
+            data: {
+              loanId: loan.id,
+              fromStatus: 'REQUESTED',
+              toStatus: 'CANCELLED',
+              actorId: null,
+              note: 'Expired: not answered before the start time',
+            },
+          });
+        }
+        return result.count;
+      });
+      if (count)
+        await this.notifyLoan(loan.id, 'loan.request_expired', [
+          loan.borrowerId,
+        ]);
+      changed += count;
+    }
+    return changed;
+  }
+
+  /** Background job: one "return due soon" reminder, within 24 h of the end. */
+  async sendReturnReminders(now = new Date()): Promise<number> {
+    const due = await this.prisma.loan.findMany({
+      where: {
+        status: 'PICKED_UP',
+        returnReminderSentAt: null,
+        endsAt: { gt: now, lte: new Date(now.getTime() + DAY_MS) },
+      },
+      select: { id: true, borrowerId: true },
+      take: 500,
+    });
+    let sent = 0;
+    for (const loan of due) {
+      // Claim it first so concurrent runs never send twice.
+      const { count } = await this.prisma.loan.updateMany({
+        where: { id: loan.id, returnReminderSentAt: null },
+        data: { returnReminderSentAt: now },
+      });
+      if (!count) continue;
+      await this.notifyLoan(loan.id, 'loan.return_due', [loan.borrowerId]);
+      sent++;
+    }
+    return sent;
+  }
+
   // ── Helpers ────────────────────────────────────────────────────
+
+  private async isStatus(id: string, status: LoanStatus): Promise<boolean> {
+    return (await this.prisma.loan.count({ where: { id, status } })) > 0;
+  }
+
+  /** Notifies about a loan with the names/dates the templates need. */
+  private async notifyLoan(
+    loanId: string,
+    type: NotificationTypeKey,
+    recipients: string[],
+    actor?: Pick<User, 'id' | 'displayName'>,
+  ): Promise<void> {
+    const loan = await this.prisma.loan.findUnique({
+      where: { id: loanId },
+      select: {
+        communityId: true,
+        endsAt: true,
+        listing: { select: { title: true } },
+        community: { select: { timezone: true } },
+      },
+    });
+    if (!loan) return;
+    await this.notifications.notify(
+      recipients,
+      type,
+      {
+        loanId,
+        communityId: loan.communityId,
+        listingTitle: loan.listing.title,
+        actorName: actor?.displayName,
+        dueAt: loan.endsAt.toISOString(),
+        timeZone: loan.community.timezone,
+      },
+      { exclude: actor?.id },
+    );
+  }
 
   /**
    * Updates only if the status is still what was read (so two simultaneous
