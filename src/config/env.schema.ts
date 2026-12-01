@@ -70,6 +70,17 @@ export const envSchema = z.object({
   CLERK_WEBHOOK_SIGNING_SECRET: z
     .string()
     .startsWith('whsec_', 'must be a webhook signing secret (whsec_…)'),
+
+  // ── Object storage (S3-compatible: SeaweedFS locally, R2/S3 in production) ──
+  /** Omit for AWS S3. R2: https://<account>.r2.cloudflarestorage.com, local: http://localhost:8333 */
+  STORAGE_ENDPOINT: z.url().optional(),
+  STORAGE_REGION: z.string().min(1).default('us-east-1'),
+  /** Private bucket: files are only reachable through short-lived signed URLs. */
+  STORAGE_BUCKET: z.string().min(3).max(63),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(1),
+  /** true for local S3-compatible servers (bucket in the path, not the host name). */
+  STORAGE_FORCE_PATH_STYLE: z.stringbool().default(false),
 });
 
 export type Env = z.infer<typeof envSchema>;

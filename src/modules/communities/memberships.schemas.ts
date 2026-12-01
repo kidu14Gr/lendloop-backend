@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../../common/utils/pagination.js';
 import {
+  allowedTypes,
+  UPLOAD_POLICIES,
+} from '../../infra/storage/upload-policy.js';
+import {
   CommunityRole,
   MembershipStatus,
 } from '../../generated/prisma/enums.js';
@@ -36,3 +40,18 @@ export const changeRoleSchema = z.strictObject({
 });
 
 export type ChangeRoleInput = z.infer<typeof changeRoleSchema>;
+
+export const proofUploadRequestSchema = z.strictObject({
+  contentType: z.enum(allowedTypes('residenceProof')),
+  /** Exact file size in bytes. */
+  contentLength: z
+    .number()
+    .int()
+    .positive()
+    .max(UPLOAD_POLICIES.residenceProof.maxBytes),
+});
+
+export const confirmUploadSchema = z.strictObject({
+  /** The `key` returned with the upload URL. */
+  key: z.string().min(1).max(300),
+});

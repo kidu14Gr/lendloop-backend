@@ -11,10 +11,12 @@ import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { validateEnv } from './config/env.schema.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
+import { StorageModule } from './infra/storage/storage.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CommunitiesModule } from './modules/communities/communities.module.js';
+import { ListingsModule } from './modules/listings/listings.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -29,6 +31,7 @@ import { UsersModule } from './modules/users/users.module.js';
     // ── Infrastructure ──
     PrismaModule,
     RedisModule,
+    StorageModule,
 
     // ── Feature modules ──
     AuthModule, // global guards: every route needs a Clerk token unless @Public()
@@ -37,6 +40,7 @@ import { UsersModule } from './modules/users/users.module.js';
     UsersModule,
     CommunitiesModule,
     CatalogModule,
+    ListingsModule,
   ],
   providers: [
     // Registered as providers (not in main.ts) so e2e tests get the exact same behavior.

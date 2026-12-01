@@ -10,12 +10,14 @@ import {
   AuthTokenVerifier,
   IdentityProvider,
 } from '../../src/modules/auth/identity/identity.types.js';
+import { ObjectStorage } from '../../src/infra/storage/object-storage.js';
 import { fakeIdentityProvider, fakeTokenVerifier } from './fake-auth.js';
+import { fakeStorage } from './fake-storage.js';
 
 /**
  * Boots the real AppModule with the same HTTP setup as production
  * (`configureApp`). Extra controllers/providers can be mounted for tests.
- * Clerk is replaced by fakes (see fake-auth.ts).
+ * Clerk and object storage are replaced by fakes (fake-auth.ts, fake-storage.ts).
  */
 export async function createTestApp(
   extra: Pick<ModuleMetadata, 'controllers' | 'providers'> = {},
@@ -30,6 +32,8 @@ export async function createTestApp(
     .useValue(fakeTokenVerifier)
     .overrideProvider(IdentityProvider)
     .useValue(fakeIdentityProvider)
+    .overrideProvider(ObjectStorage)
+    .useValue(fakeStorage)
     .compile();
 
   const app = moduleRef.createNestApplication<NestExpressApplication>(

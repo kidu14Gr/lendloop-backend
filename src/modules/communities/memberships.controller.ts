@@ -24,8 +24,10 @@ import {
   applySchema,
   type ChangeRoleInput,
   changeRoleSchema,
+  confirmUploadSchema,
   type ListMembershipsQuery,
   listMembershipsQuerySchema,
+  proofUploadRequestSchema,
   type ReasonInput,
   reasonSchema,
 } from './memberships.schemas.js';
@@ -72,6 +74,34 @@ export class MembershipsController {
     @Param('communityId', { schema: communityIdParam }) communityId: string,
   ): Promise<void> {
     return this.memberships.leave(user.id, communityId);
+  }
+
+  @Post('me/proof/upload-url')
+  @ApiOperation({
+    summary: 'Proof of residence, step 1: get a signed upload URL',
+    description:
+      'Optional document (photo or PDF, max 10 MB) shown only to community admins. PUT the file to `url` with the returned `headers`, then confirm.',
+  })
+  requestProofUpload(
+    @CurrentUser() user: User,
+    @Param('communityId', { schema: communityIdParam }) communityId: string,
+    @Body({ schema: proofUploadRequestSchema })
+    body: z.infer<typeof proofUploadRequestSchema>,
+  ) {
+    return this.memberships.requestProofUpload(user.id, communityId, body);
+  }
+
+  @Post('me/proof')
+  @ApiOperation({
+    summary: 'Proof of residence, step 2: attach the uploaded file',
+  })
+  confirmProof(
+    @CurrentUser() user: User,
+    @Param('communityId', { schema: communityIdParam }) communityId: string,
+    @Body({ schema: confirmUploadSchema })
+    body: z.infer<typeof confirmUploadSchema>,
+  ) {
+    return this.memberships.confirmProof(user.id, communityId, body.key);
   }
 
   // ── Moderators / admins ──

@@ -8,3 +8,7 @@ process.env.CLERK_SECRET_KEY ??= 'sk_test_lendloop_dummy';
 process.env.CLERK_WEBHOOK_SIGNING_SECRET ??= `whsec_${Buffer.from(
   'lendloop-test-webhook-signing-key',
 ).toString('base64')}`;
+// Tests never reach real storage: ObjectStorage is replaced by an in-memory fake.
+process.env.STORAGE_BUCKET ??= 'lendloop-test';
+process.env.STORAGE_ACCESS_KEY_ID ??= 'test';
+process.env.STORAGE_SECRET_ACCESS_KEY ??= 'test-secret';

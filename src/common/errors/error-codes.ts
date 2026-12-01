@@ -70,6 +70,20 @@ export const ErrorCode = {
   CATEGORY_INVALID_PARENT: 'CATEGORY_INVALID_PARENT',
   /** The category is inactive, from another community, or not allowed on this tab (params.reason). */
   CATEGORY_NOT_USABLE: 'CATEGORY_NOT_USABLE',
+
+  // Listings, photos & uploads (Phase 6)
+  /** Only the listing's owner (or a moderator, for status/removal) may do this. */
+  NOT_LISTING_OWNER: 'NOT_LISTING_OWNER',
+  /** The catalog template is unknown or inactive. */
+  CATALOG_ITEM_NOT_USABLE: 'CATALOG_ITEM_NOT_USABLE',
+  /** The listing already has the maximum number of photos (params.max). */
+  PHOTO_LIMIT_REACHED: 'PHOTO_LIMIT_REACHED',
+  /** Nothing was uploaded under that key yet, or it belongs to another record. */
+  UPLOAD_NOT_FOUND: 'UPLOAD_NOT_FOUND',
+  /** The uploaded file is too large (params.maxBytes). */
+  UPLOAD_TOO_LARGE: 'UPLOAD_TOO_LARGE',
+  /** Blocked dates overlap another blocked period of the same listing. */
+  BLOCKED_PERIOD_OVERLAP: 'BLOCKED_PERIOD_OVERLAP',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

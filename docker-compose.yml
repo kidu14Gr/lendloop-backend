@@ -1,6 +1,6 @@
 # Local development infrastructure.
 #
-#   docker compose up -d                 → Postgres + Redis (run the API on the host: npm run start:dev)
+#   docker compose up -d                 → Postgres + Redis + object storage (run the API on the host: npm run start:dev)
 #   docker compose --profile app up -d   → also runs migrations, then the API container (production image)
 #
 # Values come from .env (copy .env.example). Production uses docker-compose.prod.yml (Phase 11).
@@ -40,6 +40,19 @@ services:
       timeout: 3s
       retries: 10
 
+  # S3-compatible object storage for photos and documents (local stand-in for R2/S3).
+  storage:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-lendloop}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-lendloop-dev-secret}
+      S3_BUCKET: ${STORAGE_BUCKET:-lendloop}
+    ports:
+      - '127.0.0.1:${STORAGE_PORT:-8333}:8333'
+    volumes:
+      - storage-data:/data
+
   # One-off: applies pending Prisma migrations, then exits. The API waits for it.
   migrate:
     profiles: ['app']
@@ -76,3 +89,4 @@ services:
 volumes:
   postgres-data:
   redis-data:
+  storage-data:

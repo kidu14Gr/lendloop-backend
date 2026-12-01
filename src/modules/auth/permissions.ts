@@ -109,3 +109,15 @@ export function communityPermissionsFor(
   if (membership?.status !== 'ACTIVE') return [];
   return [...COMMUNITY_ROLE_PERMISSIONS[membership.role]];
 }
+
+/** Whether a signed-in user holds `permission` in a community (given their membership there). */
+export function hasCommunityPermission(
+  platformRole: PlatformRole,
+  membership:
+    { role: CommunityRole; status: MembershipStatus } | null | undefined,
+  permission: Permission,
+): boolean {
+  return communityPermissionsFor(platformRole, membership ?? null).includes(
+    permission,
+  );
+}

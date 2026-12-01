@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { cursorArgs, toPage } from '../../common/utils/pagination.js';
@@ -8,6 +8,11 @@ import {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { ObjectStorage } from '../../infra/storage/object-storage.js';
+import {
+  buildObjectKey,
+  UPLOAD_POLICIES,
+} from '../../infra/storage/upload-policy.js';
 import { AuditService } from '../audit/audit.service.js';
 import { parseCommunitySettings } from './communities.schemas.js';
 import { InviteCodesService } from './invite-codes.service.js';
@@ -50,17 +55,26 @@ function toOwnView(m: Membership) {
     addressLine: m.addressLine,
     applicantNote: m.applicantNote,
     rejectionReason: m.rejectionReason,
+    /** A proof-of-residence document has been uploaded. */
+    hasProof: m.proofFileKey !== null,
     createdAt: m.createdAt,
     reviewedAt: m.reviewedAt,
     joinedAt: m.joinedAt,
   };
 }
 
+const PROOF_KEY_PATTERN =
+  /^memberships\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|heic|pdf)$/;
+
 /**
  * Moderators see who the members are; admins (who approve) additionally see
  * contact details and the address used to verify residency.
  */
-function toAdminView(m: MembershipWithUser, includePrivate: boolean) {
+function toAdminView(
+  m: MembershipWithUser,
+  includePrivate: boolean,
+  proofUrl: string | null = null,
+) {
   return {
     id: m.id,
     communityId: m.communityId,
@@ -80,6 +94,8 @@ function toAdminView(m: MembershipWithUser, includePrivate: boolean) {
     ...(includePrivate && {
       addressLine: m.addressLine,
       inviteCode: m.inviteCode?.code ?? null,
+      /** Short-lived link to the proof-of-residence document, if any. */
+      proofUrl,
     }),
   };
 }
@@ -90,7 +106,10 @@ export class MembershipsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly inviteCodes: InviteCodesService,
+    private readonly storage: ObjectStorage,
   ) {}
+
+  private readonly logger = new Logger(MembershipsService.name);
 
   // ── Applicant side ─────────────────────────────────────────────
 
@@ -212,6 +231,85 @@ export class MembershipsService {
     });
   }
 
+  // ── Proof of residence (optional, while PENDING) ───────────────
+
+  /** Step 1: signed URL to upload a document (photo or PDF) for the admins. */
+  async requestProofUpload(
+    userId: string,
+    communityId: string,
+    file: { contentType: string; contentLength: number },
+  ) {
+    const membership = await this.pendingMembership(userId, communityId);
+    const key = buildObjectKey(
+      `memberships/${membership.id}`,
+      'residenceProof',
+      file.contentType,
+    );
+    return { key, ...(await this.storage.createUpload(key, file)) };
+  }
+
+  /** Step 2: attach the uploaded document (replaces a previous one). */
+  async confirmProof(userId: string, communityId: string, key: string) {
+    const membership = await this.pendingMembership(userId, communityId);
+    if (
+      !PROOF_KEY_PATTERN.test(key) ||
+      !key.startsWith(`memberships/${membership.id}/`)
+    ) {
+      throw this.uploadNotFound();
+    }
+    const stored = await this.storage.stat(key);
+    if (!stored) throw this.uploadNotFound();
+    if (stored.size > UPLOAD_POLICIES.residenceProof.maxBytes) {
+      throw new AppException(
+        ErrorCode.UPLOAD_TOO_LARGE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        { params: { maxBytes: UPLOAD_POLICIES.residenceProof.maxBytes } },
+      );
+    }
+
+    const updated = await this.prisma.membership.update({
+      where: { id: membership.id },
+      data: { proofFileKey: key },
+    });
+    if (membership.proofFileKey && membership.proofFileKey !== key) {
+      await this.storage
+        .delete(membership.proofFileKey)
+        .catch((error: unknown) =>
+          this.logger.warn('Could not delete replaced proof document', {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+    }
+    return toOwnView(updated);
+  }
+
+  private async pendingMembership(userId: string, communityId: string) {
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_communityId: { userId, communityId } },
+    });
+    if (!membership)
+      throw this.notFound('You have not applied to this community');
+    if (membership.status !== 'PENDING') {
+      throw new AppException(
+        ErrorCode.MEMBERSHIP_INVALID_TRANSITION,
+        HttpStatus.CONFLICT,
+        {
+          message: 'Proof can only be added while the application is pending',
+          params: { action: 'upload_proof', status: membership.status },
+        },
+      );
+    }
+    return membership;
+  }
+
+  private uploadNotFound(): AppException {
+    return new AppException(
+      ErrorCode.UPLOAD_NOT_FOUND,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      { message: 'Upload the file to the signed URL first' },
+    );
+  }
+
   // ── Admin side ─────────────────────────────────────────────────
 
   async list(
@@ -235,7 +333,9 @@ export class MembershipsService {
     const page = toPage(rows, query.limit);
     return {
       ...page,
-      items: page.items.map((m) => toAdminView(m, includePrivate)),
+      items: await Promise.all(
+        page.items.map((m) => this.toAdminViewWithProof(m, includePrivate)),
+      ),
     };
   }
 
@@ -359,7 +459,18 @@ export class MembershipsService {
       where: { id },
       include: listInclude,
     });
-    return toAdminView(membership, true);
+    return this.toAdminViewWithProof(membership, true);
+  }
+
+  private async toAdminViewWithProof(
+    m: MembershipWithUser,
+    includePrivate: boolean,
+  ) {
+    const proofUrl =
+      includePrivate && m.proofFileKey
+        ? await this.storage.downloadUrl(m.proofFileKey)
+        : null;
+    return toAdminView(m, includePrivate, proofUrl);
   }
 
   private async findInCommunity(

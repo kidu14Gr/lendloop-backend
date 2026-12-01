@@ -5,6 +5,9 @@ const base = {
   REDIS_URL: 'redis://localhost:6379',
   CLERK_SECRET_KEY: 'sk_test_abc',
   CLERK_WEBHOOK_SIGNING_SECRET: 'whsec_abc',
+  STORAGE_BUCKET: 'lendloop',
+  STORAGE_ACCESS_KEY_ID: 'key',
+  STORAGE_SECRET_ACCESS_KEY: 'secret',
 };
 
 describe('validateEnv', () => {
