@@ -104,6 +104,16 @@ export const ErrorCode = {
   REVIEW_NOT_ALLOWED: 'REVIEW_NOT_ALLOWED',
   /** You already reviewed this loan. */
   REVIEW_ALREADY_EXISTS: 'REVIEW_ALREADY_EXISTS',
+
+  // Neighbor Share & chat (Phase 8)
+  /** The post is closed, fulfilled, expired or deleted. */
+  SHARE_POST_CLOSED: 'SHARE_POST_CLOSED',
+  /** You can't respond to your own post. */
+  SHARE_OWN_POST: 'SHARE_OWN_POST',
+  /** You already responded to this post. */
+  SHARE_ALREADY_RESPONDED: 'SHARE_ALREADY_RESPONDED',
+  /** That action doesn't apply to the response now (params: action, status). */
+  SHARE_RESPONSE_INVALID_TRANSITION: 'SHARE_RESPONSE_INVALID_TRANSITION',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

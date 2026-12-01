@@ -50,6 +50,7 @@ lendloop-backend/
 │  │  ├─ logger/                 ✅ ConsoleLogger factory (JSON in production)
 │  │  ├─ prisma/                 ✅ PrismaService (pg adapter, pool, timeouts)
 │  │  ├─ redis/                  ✅ shared Redis client
+│  │  ├─ realtime/               ✅ per-user live events: Redis pub/sub + SSE stream (GET /events)
 │  │  ├─ queue/                     BullMQ registration (Phase 9)
 │  │  ├─ storage/                ✅ ObjectStorage (S3-compatible via @nestjs/storage), signed upload/download URLs
 │  │  ├─ mail/  push/               email and Expo push transports (Phase 9)
@@ -65,7 +66,8 @@ lendloop-backend/
 │  │  ├─ loans/                  ✅ rental workflow (state machine), availability, disputes, overdue
 │  │  ├─ payments/               ✅ manual (record-only) payments per loan
 │  │  ├─ reviews/                ✅ ratings both ways after return, user rating summary
-│  │  ├─ share-board/  chat/        need/offer posts, conversations, WebSocket (Phase 8)
+│  │  ├─ share-board/            ✅ Neighbor Share tab: NEED/OFFER posts, responses, lent/returned, expiry
+│  │  ├─ chat/                   ✅ conversations (per share response / loan), messages, read receipts
 │  │  ├─ notifications/             in-app + email + push, per-recipient language (Phase 9)
 │  │  ├─ reports/  admin/  settings/  moderation and admin dashboard API (Phase 10)
 │  │
@@ -248,6 +250,36 @@ REQUESTED ──approve──► APPROVED ──pickup──► PICKED_UP ──
   - Online providers plug in later through `PaymentProvider` (only MANUAL exists today).
 - **Reviews:** after RETURNED, each party rates the other once (1–5, optional comment) within 30 days. `GET /users/:id/reviews` returns the average and the list, visible to people who share an active community.
 
+## Neighbor Share and chat
+
+- **Posts** come in two types: `NEED` ("I need a big pot for Saturday") and `OFFER` ("I can lend 10 chairs").
+  - They're free: no price and no approval workflow. A category is optional, and it must be SHARE or BOTH scope.
+  - Posts expire after the community's `sharePostLifetimeHours` setting (72 h by default), or a per-post `expiresInHours`. Reads treat an OPEN post past its expiry as EXPIRED immediately, and `ShareBoardService.expireDue()` (scheduled in Phase 9) updates the rows.
+  - The author can edit a post, extend it (which also re-opens an expired post), close it, mark it fulfilled, or delete it.
+  - Moderators (`share_posts.moderate`) can only close or remove a post, and those actions are audited.
+- **Responses:** one per neighbor per post. A response creates a chat with the author, and its optional message becomes the first chat message.
+  ```
+  PENDING ──accept (author)──► ACCEPTED ──"lent" (either side)──► ──"returned" (either side)──►
+     └── decline (author) / withdraw (responder), allowed until something was lent
+  ```
+  - Accepting can also mark the post FULFILLED.
+  - Responding again after withdrawing re-opens the same thread.
+  - The author sees every response. A responder sees only their own; others see only the count.
+- **Conversations** are always one-to-one and always attached to something:
+  - a share response (created with the response), or
+  - a rental loan (created the first time either party opens it, at `POST /loans/:id/conversation`).
+  - Only participants can read them. There's no moderator access; reports (Phase 10) will carry excerpts.
+- **Inbox, messages and read state:**
+  - The inbox (`GET /conversations`) is ordered by last activity and shows the last message and an unread count. `GET /conversations/unread-count` gives the app badge.
+  - Messages are paged newest first. Senders can delete their own messages (the text is removed for both sides).
+  - `POST …/read` stores `last_read_at`, which drives unread counts and "seen" ticks (`otherLastReadAt`).
+- **Live updates:**
+  - The apps keep one Server-Sent Events stream open at `GET /api/v1/events`, authenticated with the Clerk token in the `Authorization` header.
+    - Web clients use `@microsoft/fetch-event-source`. Expo uses `react-native-sse`.
+  - Event types: `message.created`, `message.deleted`, `conversation.read`, `conversation.created` and `share.response.updated`, plus `ready` on connect and a `ping` every 25 s.
+  - `RealtimeService` publishes to Redis channel `rt:user:<id>`. Each API instance holds one subscriber connection and forwards events to its local streams, so it works with several instances.
+  - Phase 9 notifications use the same channel.
+
 ## Request pipeline
 
 ```
@@ -322,4 +354,5 @@ request
 | Clerk webhook verified with Clerk's SDK, not `@nestjs/webhooks` | One receiver doesn't justify the outbox module that `@nestjs/webhooks` requires. Handlers are idempotent instead. |
 | Account created on first request *and* by webhook | Sign-up works locally without exposing a webhook tunnel. The webhook keeps later profile changes in sync. |
 | Permissions in code, roles in the database   | Permission changes ship with code review and tests. Admins only assign roles.                     |
+| Live updates over SSE + Redis pub/sub, not WebSockets | Chat needs server→client push only (sending is a normal POST). SSE is plain HTTP: no new packages, works through Nginx, and scales across instances via Redis. Typing indicators would need WebSockets later. |
 | `communityId` on all community-owned rows    | Launch with one community, add more without a rewrite.                                            |

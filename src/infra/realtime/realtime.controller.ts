@@ -1,0 +1,52 @@
+import { Controller, type MessageEvent, Sse } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Observable } from 'rxjs';
+import type { User } from '../../generated/prisma/client.js';
+import { CurrentUser } from '../../modules/auth/decorators/current-user.decorator.js';
+import { RealtimeService } from './realtime.service.js';
+
+/** Keeps proxies (Nginx, mobile networks) from closing an idle stream. */
+const HEARTBEAT_MS = 25_000;
+
+@ApiTags('realtime')
+@ApiBearerAuth()
+@Controller('events')
+export class RealtimeController {
+  constructor(private readonly realtime: RealtimeService) {}
+
+  @Sse()
+  @ApiOperation({
+    summary: 'Live event stream (Server-Sent Events)',
+    description:
+      'Keep one open per signed-in app. Events: `message.created`, `message.deleted`, `conversation.read`, `conversation.created`, plus `ping` every 25 s. ' +
+      'Send the Clerk token in the Authorization header (web: @microsoft/fetch-event-source; Expo: react-native-sse). Reconnect with a fresh token when it closes.',
+  })
+  stream(@CurrentUser() user: User): Observable<MessageEvent> {
+    return new Observable<MessageEvent>((subscriber) => {
+      let unsubscribe: (() => Promise<void>) | undefined;
+      let closed = false;
+
+      void this.realtime
+        .subscribe(user.id, (event) =>
+          subscriber.next({ type: event.type, data: event.data }),
+        )
+        .then((off) => {
+          if (closed) void off();
+          else unsubscribe = off;
+          subscriber.next({ type: 'ready', data: { userId: user.id } });
+        })
+        .catch((error: unknown) => subscriber.error(error));
+
+      const heartbeat = setInterval(
+        () => subscriber.next({ type: 'ping', data: {} }),
+        HEARTBEAT_MS,
+      );
+
+      return () => {
+        closed = true;
+        clearInterval(heartbeat);
+        void unsubscribe?.();
+      };
+    });
+  }
+}
