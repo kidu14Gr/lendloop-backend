@@ -51,7 +51,7 @@ lendloop-backend/
 │  │  ├─ prisma/                 ✅ PrismaService (pg adapter, pool, timeouts)
 │  │  ├─ redis/                  ✅ shared Redis client
 │  │  ├─ queue/                     BullMQ registration (Phase 9)
-│  │  ├─ storage/                   S3-compatible object storage, presigned URLs (Phase 6)
+│  │  ├─ storage/                ✅ ObjectStorage (S3-compatible via @nestjs/storage), signed upload/download URLs
 │  │  ├─ mail/  push/               email and Expo push transports (Phase 9)
 │  │
 │  ├─ modules/                   one folder per business capability
@@ -61,7 +61,7 @@ lendloop-backend/
 │  │  ├─ audit/                  ✅ AuditService: who changed what, written in the same transaction
 │  │  ├─ communities/            ✅ communities, invite codes, membership applications and approval
 │  │  ├─ catalog/                ✅ categories (global + per community, 2 levels) and item templates, EN/AM
-│  │  ├─ listings/                  Rentals-tab listings, photos, availability, search (Phase 6)
+│  │  ├─ listings/               ✅ Rentals tab: listings, photos, blocked dates, search and filters
 │  │  ├─ loans/  payments/  reviews/  rental workflow, manual payments, ratings (Phase 7)
 │  │  ├─ share-board/  chat/        need/offer posts, conversations, WebSocket (Phase 8)
 │  │  ├─ notifications/             in-app + email + push, per-recipient language (Phase 9)
@@ -187,6 +187,30 @@ apply ──► PENDING ──approve──► ACTIVE ──suspend──► SUS
 - `CategoriesService.assertUsable(categoryId, communityId, tab)` is the single check that Rentals listings and Neighbor Share posts use for their category.
 - **Seed data** is in `prisma/seed-data/*.json`, loaded by `npm run db:seed` (`prisma/seed/catalog-seed.ts`). It's idempotent and matched by slug. The seed owns names, scopes, icons, order and prices; admins own `isActive`.
 
+## Rentals listings and files
+
+- **Listings** belong to a community and need an active membership to view or create.
+  - The price is `FREE` or `PAID` (amount in minor units per `HOUR`/`DAY`/`WEEK`) and defaults to the community currency, with an optional deposit. Borrowers see the price before requesting.
+  - Statuses: `DRAFT`, `ACTIVE`, `PAUSED`, `ARCHIVED`. Only the owner and moderators see anything that isn't ACTIVE.
+  - Deleting is soft (`deleted_at`), because loans and reviews keep pointing at the listing.
+- **Who can change what:**
+  - Owners edit everything.
+  - Moderators (`listings.moderate`) can only pause, archive or remove a listing, and every such action is audited.
+- **Browse** (`GET /communities/:id/listings`) shows ACTIVE listings, newest first, with cursor pagination.
+  - Filters: `q` (title and description, substring or pg_trgm > 0.45, English or Amharic), `categoryId` (a parent includes its children), `pricing`, `maxPriceMinor`, `condition`, `availableFrom`+`availableTo` (hides listings blocked in that window; Phase 7 adds booked loans).
+  - `owner=me` shows my own listings in every status.
+- **Blocked periods:** the owner marks dates as unavailable. Overlapping periods are refused, and a row lock prevents races.
+- **Files** (listing photos, proof of residence) are uploaded in three steps, so file bytes never pass through the API:
+  1. `POST …/upload-url` returns `{ key, url, method: PUT, headers, expiresAt }`. The signature covers the content type and exact size, so the storage refuses anything else.
+  2. The client sends `PUT url` straight to storage.
+  3. `POST …` with `{ key }` makes the API check that the key belongs to this record, `stat`s the object and its size, then saves it.
+- **Storage rules:**
+  - Keys look like `listings/<listingId>/<uuid>.<ext>` and `memberships/<membershipId>/<uuid>.<ext>`.
+  - The bucket is private. Responses carry signed GET URLs that are valid for 1 hour.
+  - Limits: 8 photos per listing, 10 MB per file. Photos may be JPEG, PNG, WebP or HEIC; proof may also be a PDF.
+  - Unconfirmed uploads and thumbnails come with background jobs (Phase 9).
+- Proof of residence can be uploaded only while the application is PENDING, and its link is shown only to admins.
+
 ## Request pipeline
 
 ```
@@ -251,7 +275,7 @@ request
 | Prisma 7, pinned to `^7`                     | v8 is still a release candidate, and `npm i prisma` already pulls it.                             |
 | Built-in `ConsoleLogger` JSON over pino      | Nest 12 has native JSON + redaction, so there's one fewer dependency. Docker collects stdout.     |
 | Removed `@nestjs/observe`                    | Third-party telemetry SaaS added by the scaffold. We'll pick observability deliberately later.   |
-| Object storage chosen in Phase 6             | MinIO stopped publishing Docker images in 2025. We'll choose an S3-compatible option then.        |
+| Object storage: `@nestjs/storage` S3 disk; SeaweedFS locally | First-party, no AWS SDK, and the signed PUT locks content type and size. Works with R2 or S3 in production, so changing provider means editing `.env`. MinIO stopped publishing images in 2025. |
 | `Listing` (Rentals) and `SharePost` (Share) are separate models | They behave differently: listings persist, have prices and a loan workflow. Share posts are free, casual and expire. One model with a `kind` flag would duplicate "offer" posts and mix two rule sets. `Category.scope` decides which tab a category shows in. |
 | Data rules as Postgres CHECK constraints     | Pricing consistency, ratings 1–5, periods, lower-case email and so on hold even if a code path has a bug. |
 | UUIDv7 primary keys                          | Time-ordered (good index locality), safe to expose in URLs, generated without a round-trip.      |

@@ -60,9 +60,7 @@ export class S3ObjectStorage extends ObjectStorage {
   }
 
   downloadUrl(key: string): Promise<string> {
-    return Promise.resolve(
-      this.disk.signedUrl(key, { expiresIn: DOWNLOAD_URL_TTL }),
-    );
+    return this.disk.signedUrl(key, { expiresIn: DOWNLOAD_URL_TTL });
   }
 
   async delete(key: string): Promise<void> {

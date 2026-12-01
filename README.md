@@ -14,7 +14,7 @@ The stack, structure, conventions and decisions are in [docs/ARCHITECTURE.md](do
 ```bash
 cp .env.example .env          # adjust if needed; validated at startup
 npm ci                        # also generates the Prisma client
-docker compose up -d          # Postgres + Redis
+docker compose up -d          # Postgres + Redis + object storage (SeaweedFS)
 npm run db:deploy             # apply database migrations
 npm run db:seed               # load categories and catalog templates
 npm run start:dev             # API on http://localhost:3000 (watch mode)
@@ -108,7 +108,7 @@ The project is built phase by phase. Each phase is reviewed before the next one 
 3. ✅ Identity (Clerk) and roles and permissions
 4. ✅ Communities and membership approval
 5. ✅ Categories and catalog (EN/AM), with seed data
-6. Listings (Rentals tab), photos, search
+6. ✅ Listings (Rentals tab), photos, search
 7. Rental loans, manual payments, reviews
 8. Neighbor Share board and chat
 9. Notifications and background jobs
