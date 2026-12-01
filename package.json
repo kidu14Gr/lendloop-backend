@@ -15,6 +15,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main.js",
+    "check:imports": "node --input-type=module -e \"await import('./dist/app.module.js')\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint --type-aware src/ test/",
     "format": "prettier --write --no-error-on-unmatched-pattern \"src/**/*.ts\" \"test/**/*.ts\" \"prisma/**/*.ts\" prisma.config.ts",
@@ -31,7 +32,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build"
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run build && npm run check:imports"
   },
   "dependencies": {
     "@clerk/backend": "^3.34.0",

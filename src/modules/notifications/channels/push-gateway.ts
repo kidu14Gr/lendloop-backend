@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import type { Env } from '../../../config/env.schema.js';
 import type { DevicePlatform } from '../../../generated/prisma/client.js';
 
@@ -53,7 +53,7 @@ export class WebAndExpoPushGateway extends PushGateway {
     const privateKey = config.get('WEB_PUSH_PRIVATE_KEY', { infer: true });
     this.webPushPublicKey = publicKey ?? null;
     if (publicKey && privateKey) {
-      webpush.setVapidDetails(
+      setVapidDetails(
         config.get('WEB_PUSH_SUBJECT', { infer: true }),
         publicKey,
         privateKey,
@@ -89,7 +89,7 @@ export class WebAndExpoPushGateway extends PushGateway {
       targets.map(async (target) => {
         if (!target.webPushKeys) return target.id;
         try {
-          await webpush.sendNotification(
+          await sendNotification(
             { endpoint: target.token, keys: target.webPushKeys },
             payload,
             { TTL: 60 * 60 * 24, urgency: 'normal' },
