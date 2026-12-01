@@ -32,6 +32,7 @@ export class RequestContextMiddleware implements NestMiddleware {
     RequestContext.run(
       {
         requestId: req.requestId,
+        ip: req.ip,
         locale,
         localeExplicit: requested !== undefined,
       },

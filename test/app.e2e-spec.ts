@@ -225,7 +225,13 @@ describe('HTTP foundation (e2e)', () => {
         .expect(200);
       expect(res.body.info.title).toBe('LendLoop API');
       expect(Object.keys(res.body.paths)).toEqual(
-        expect.arrayContaining(['/health/live', '/health/ready']),
+        expect.arrayContaining([
+          '/health/live',
+          '/health/ready',
+          '/api/v1/me',
+          '/api/v1/communities',
+          '/api/v1/communities/{communityId}/memberships',
+        ]),
       );
     });
   });

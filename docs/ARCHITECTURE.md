@@ -44,7 +44,7 @@ lendloop-backend/
 │  │  ├─ middleware/             ✅ request id, access log, request context
 │  │  ├─ pipes/                  ✅ global Zod validation pipe
 │  │  ├─ types/                  ✅ type augmentations (Express Request)
-│  │  └─ utils/                     money (minor units), pagination (cursor), i18n helpers
+│  │  └─ utils/                  ✅ cursor pagination (money helpers in Phase 7)
 │  │
 │  ├─ infra/                     technical adapters, swappable without touching features
 │  │  ├─ logger/                 ✅ ConsoleLogger factory (JSON in production)
@@ -58,7 +58,8 @@ lendloop-backend/
 │  │  ├─ health/                 ✅ /health/live, /health/ready (database, Redis, memory)
 │  │  ├─ auth/                   ✅ Clerk token guard, permissions catalog + guard, decorators, Clerk webhook
 │  │  ├─ users/                  ✅ account sync, GET/PATCH /me (profile, saved language, permissions)
-│  │  ├─ communities/               communities, invite codes, membership approval (Phase 4)
+│  │  ├─ audit/                  ✅ AuditService: who changed what, written in the same transaction
+│  │  ├─ communities/            ✅ communities, invite codes, membership applications and approval
 │  │  ├─ categories/  catalog/      category tree, catalog templates, EN/AM translations (Phase 5)
 │  │  ├─ listings/                  Rentals-tab listings, photos, availability, search (Phase 6)
 │  │  ├─ loans/  payments/  reviews/  rental workflow, manual payments, ratings (Phase 7)
@@ -145,6 +146,29 @@ Roles map to fine-grained permissions in code (see *Authentication and permissio
   - All other permissions are community-scoped. They're checked against the route's `:communityId` and need an **ACTIVE** membership: `MEMBER` ⊂ `MODERATOR` ⊂ `ADMIN`.
 - `SUPER_ADMIN` can act in any community.
 - `GET /api/v1/me` returns the user's platform permissions and each membership's permissions, so the apps can show or hide UI. The API still enforces every check.
+
+## Communities and membership
+
+```
+apply ──► PENDING ──approve──► ACTIVE ──suspend──► SUSPENDED
+             │                   │  ▲                  │
+           reject              leave └────reinstate─────┘
+             ▼                   ▼
+         REJECTED              LEFT        (a PENDING application can also be withdrawn)
+```
+
+- **Applying:** any signed-in user can apply with an address (seen only by admins), an optional note, and an invite code. A REJECTED or LEFT user may apply again.
+- **Invite-only communities:** set `settings.requireInviteCode`. A code is consumed by one conditional `UPDATE`, so concurrent applications can never exceed `max_uses`.
+- **Permissions:**
+  - Admins approve and reject (`members.approve`), and suspend, reinstate and change roles (`members.manage`).
+  - Moderators can view the member list (`members.read`), but contact details and addresses are hidden from them.
+- **Safety rules:**
+  - Two admins acting at once can't both succeed: the update only applies if the status is unchanged, and the loser gets 409.
+  - A community always keeps at least one active admin (`LAST_ADMIN`). The community row is locked to serialize demotions.
+  - Admins can't suspend themselves or change their own role.
+- **First community:** a platform super admin creates it (`POST /communities`), approves the first applicant, and promotes them to `ADMIN`.
+- **Audit:** every change writes an `audit_logs` row (actor, request id, IP) in the same transaction.
+- **Proof of residence:** the file upload arrives with object storage in Phase 6 (`memberships.proof_file_key`).
 
 ## Request pipeline
 

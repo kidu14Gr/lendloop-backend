@@ -12,6 +12,8 @@ export interface RequestContextStore {
   locale: AppLocale;
   /** True when the client chose the language (`?lang` / Accept-Language); then the saved preference is not applied. */
   localeExplicit: boolean;
+  /** Client IP (respects TRUST_PROXY), for audit logs. */
+  ip?: string;
   /** Internal id of the authenticated user, set by AuthGuard. */
   userId?: string;
 }

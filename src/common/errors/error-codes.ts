@@ -42,6 +42,28 @@ export const ErrorCode = {
   NOT_COMMUNITY_MEMBER: 'NOT_COMMUNITY_MEMBER',
   /** A webhook's signature, timestamp or headers are invalid. */
   WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
+
+  // Communities & membership (Phase 4)
+  /** The community is closed to new activity. */
+  COMMUNITY_INACTIVE: 'COMMUNITY_INACTIVE',
+  /** Another community already uses this slug. */
+  SLUG_TAKEN: 'SLUG_TAKEN',
+  /** This community only accepts applications with an invite code. */
+  INVITE_CODE_REQUIRED: 'INVITE_CODE_REQUIRED',
+  /** The invite code is unknown, revoked, expired, used up, or for another community. */
+  INVITE_CODE_INVALID: 'INVITE_CODE_INVALID',
+  /** The user is already an active member. */
+  ALREADY_MEMBER: 'ALREADY_MEMBER',
+  /** An application is already waiting for review. */
+  MEMBERSHIP_PENDING: 'MEMBERSHIP_PENDING',
+  /** The membership is suspended; an admin must reinstate it. */
+  MEMBERSHIP_SUSPENDED: 'MEMBERSHIP_SUSPENDED',
+  /** The action doesn't apply to the membership's current status (params: status, action). */
+  MEMBERSHIP_INVALID_TRANSITION: 'MEMBERSHIP_INVALID_TRANSITION',
+  /** The community must keep at least one active admin. */
+  LAST_ADMIN: 'LAST_ADMIN',
+  /** Admins can't suspend or change the role of their own membership. */
+  CANNOT_TARGET_SELF: 'CANNOT_TARGET_SELF',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

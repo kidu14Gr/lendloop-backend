@@ -11,7 +11,9 @@ import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { validateEnv } from './config/env.schema.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CommunitiesModule } from './modules/communities/communities.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -29,8 +31,10 @@ import { UsersModule } from './modules/users/users.module.js';
 
     // ── Feature modules ──
     AuthModule, // global guards: every route needs a Clerk token unless @Public()
+    AuditModule,
     HealthModule,
     UsersModule,
+    CommunitiesModule,
   ],
   providers: [
     // Registered as providers (not in main.ts) so e2e tests get the exact same behavior.
