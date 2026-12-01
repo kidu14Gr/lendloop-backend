@@ -114,6 +114,20 @@ export const ErrorCode = {
   SHARE_ALREADY_RESPONDED: 'SHARE_ALREADY_RESPONDED',
   /** That action doesn't apply to the response now (params: action, status). */
   SHARE_RESPONSE_INVALID_TRANSITION: 'SHARE_RESPONSE_INVALID_TRANSITION',
+
+  // Moderation & admin (Phase 10)
+  /** The reported item doesn't exist in this community, or you can't see it. */
+  REPORT_TARGET_NOT_FOUND: 'REPORT_TARGET_NOT_FOUND',
+  /** You can't report yourself or your own content. */
+  CANNOT_REPORT_SELF: 'CANNOT_REPORT_SELF',
+  /** You already have an open report about this item. */
+  REPORT_DUPLICATE: 'REPORT_DUPLICATE',
+  /** The report is already closed, or the action doesn't apply (params: action, status). */
+  REPORT_INVALID_TRANSITION: 'REPORT_INVALID_TRANSITION',
+  /** The platform must keep at least one active super admin. */
+  LAST_SUPER_ADMIN: 'LAST_SUPER_ADMIN',
+  /** Unknown platform setting key. */
+  SETTING_UNKNOWN: 'SETTING_UNKNOWN',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -26,6 +26,8 @@ import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
 import { ShareBoardModule } from './modules/share-board/share-board.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -58,6 +60,8 @@ import { UsersModule } from './modules/users/users.module.js';
     ChatModule,
     ShareBoardModule,
     NotificationsModule,
+    ReportsModule,
+    AdminModule,
     JobsModule,
   ],
   providers: [

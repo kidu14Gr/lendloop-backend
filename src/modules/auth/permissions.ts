@@ -44,6 +44,8 @@ export const Permission = {
   INVITES_MANAGE: 'invites.manage',
   CATEGORIES_MANAGE: 'categories.manage',
   COMMUNITY_SETTINGS_MANAGE: 'community.settings.manage',
+  /** Community dashboard: stats and the community's audit log. */
+  COMMUNITY_INSIGHTS_READ: 'community.insights.read',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
@@ -79,6 +81,7 @@ const ADMIN: readonly Permission[] = [
   Permission.INVITES_MANAGE,
   Permission.CATEGORIES_MANAGE,
   Permission.COMMUNITY_SETTINGS_MANAGE,
+  Permission.COMMUNITY_INSIGHTS_READ,
 ];
 
 /** Community role → permissions inside that community. */

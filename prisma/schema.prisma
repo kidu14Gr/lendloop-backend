@@ -724,6 +724,9 @@ model Report {
   targetId     String           @map("target_id") @db.Uuid
   reason       ReportReason
   description  String?          @db.VarChar(2000)
+  /// Copy of the reported content when it was reported (title/text/author), so moderators
+  /// can judge it even if it is edited or deleted, and without reading private chats.
+  snapshot     Json?
   status       ReportStatus     @default(OPEN)
   resolvedById String?          @map("resolved_by_id") @db.Uuid
   resolution   String?          @db.VarChar(2000)

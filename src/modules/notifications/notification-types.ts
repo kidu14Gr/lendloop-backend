@@ -25,6 +25,7 @@ export interface NotificationData {
   communityId?: string;
   conversationId?: string;
   membershipId?: string;
+  reportId?: string;
   [key: string]: string | undefined;
 }
 
@@ -306,6 +307,37 @@ export const NOTIFICATION_TYPES = {
       am: (d) => ({
         title: 'ልጥፍዎ ጊዜው አልፏል',
         body: `“${d.postTitle}” ከእንግዲህ አይታይም። ማራዘም ይችላሉ።`,
+      }),
+    },
+  },
+
+  // ── Moderation ──
+  'report.created': {
+    channels: { inApp: true, push: true, email: false },
+    path: (d) =>
+      `/communities/${d.communityId ?? ''}/admin/reports/${d.reportId ?? ''}`,
+    text: {
+      en: () => ({
+        title: 'New report to review',
+        body: 'A neighbor reported something in your community.',
+      }),
+      am: () => ({
+        title: 'ለመገምገም አዲስ ሪፖርት',
+        body: 'አንድ ጎረቤት በማህበረሰብዎ ውስጥ ያለ ነገርን ሪፖርት አድርገዋል።',
+      }),
+    },
+  },
+  'report.resolved': {
+    channels: { inApp: true, push: false, email: false },
+    path: (d) => `/communities/${d.communityId ?? ''}`,
+    text: {
+      en: () => ({
+        title: 'Your report was reviewed',
+        body: 'Thank you. A moderator has looked into it.',
+      }),
+      am: () => ({
+        title: 'ሪፖርትዎ ተገምግሟል',
+        body: 'እናመሰግናለን። አወያይ ጉዳዩን ተመልክቷል።',
       }),
     },
   },

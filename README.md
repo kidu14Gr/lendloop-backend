@@ -125,5 +125,5 @@ The project is built phase by phase. Each phase is reviewed before the next one 
 7. ✅ Rental loans, manual payments, reviews
 8. ✅ Neighbor Share board and chat
 9. ✅ Notifications and background jobs
-10. Admin and moderation
-11. Hardening and production deployment
+10. ✅ Admin and moderation
+11. Hardening and production deployment — deferred until the web and mobile apps are built and tested

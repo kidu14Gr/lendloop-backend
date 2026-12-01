@@ -68,7 +68,8 @@ lendloop-backend/
 │  │  ├─ share-board/            ✅ Neighbor Share tab: NEED/OFFER posts, responses, lent/returned, expiry
 │  │  ├─ chat/                   ✅ conversations (per share response / loan), messages, read receipts
 │  │  ├─ notifications/          ✅ in-app + push (Web Push, Expo) + email, per-recipient language, devices
-│  │  ├─ reports/  admin/  settings/  moderation and admin dashboard API (Phase 10)
+│  │  ├─ reports/                ✅ reports with content snapshots, moderation queue, resolve/dismiss
+│  │  ├─ admin/                  ✅ platform + community dashboards: users, stats, audit log, platform settings
 │  │
 │  ├─ jobs/                      ✅ scheduled maintenance: overdue, reminders, expiry, cleanup
 │  └─ generated/                 ✅ Prisma client output (git-ignored, `npm run db:generate`)
@@ -304,6 +305,26 @@ REQUESTED ──approve──► APPROVED ──pickup──► PICKED_UP ──
   | `notifications.cleanup` | 1 day | Deletes read notifications older than 90 days |
 
   `JOBS_ENABLED=false` turns the schedules off (tests call the task functions directly). Queue keys are prefixed per environment (`lendloop:<NODE_ENV>`).
+
+## Moderation and admin
+
+- **Reports:**
+  - Members (`reports.create`) can report a USER, LISTING, SHARE_POST, MESSAGE (participants only), LOAN (the parties) or REVIEW.
+  - The target must belong to the community. Self-reports and duplicate open reports are refused.
+  - Each report stores a **snapshot** of the content (title/text and author id), so moderators can judge content that was later edited or deleted, and never need access to private chats.
+  - Moderators and admins of the community are notified.
+- **Queue** (`reports.manage`): OPEN and REVIEWING reports, oldest first, each with `openReportsOnTarget`.
+  - `review` claims a report.
+  - `resolve` takes a resolution text and, optionally, `removeContent`, which soft-deletes the listing (through `ListingsService`, which refuses listings with open loans), removes the share post, deletes the message text, or deletes the review.
+  - `dismiss` closes a report with nothing wrong found.
+  - Closing a report closes **every** open report on the same item, notifies all their reporters, and is audited.
+- **Platform admin** (`/admin/*`, SUPER_ADMIN):
+  - Stats: users, active and new users, members, listings, loans by status and per day, share posts, reports, top categories.
+  - User search and detail: memberships, loans, listings, reports against, rating.
+  - Suspend, ban, reactivate or change role. This takes effect immediately through AuthGuard, needs a reason, and is audited. You can't change your own account, and the last active super admin is protected under concurrency by a row lock.
+  - Communities overview, audit log (filters: community, actor, entity, action prefix, time range), and platform settings.
+- **Community admin** (`community.insights.read`, ADMINs): the community's stats and audit log.
+- **Platform settings** are typed keys declared in code with a schema and default: `maintenance` (bilingual banner), `supportContact`, `minAppVersion`. The public ones are served without sign-in at `GET /settings/public`, for the apps to read at start-up.
 
 ## Request pipeline
 
