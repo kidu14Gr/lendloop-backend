@@ -78,17 +78,17 @@ In production, run the seed after migrations with the migrate image:
 docker compose --profile app run --rm migrate npx prisma db seed
 ```
 
-## Authentication (Clerk)
+## Authentication
 
-1. Create an application at https://dashboard.clerk.com, and copy the **Secret key** into `CLERK_SECRET_KEY`.
-2. Optional but recommended for production: copy **API keys → JWT public key** into `CLERK_JWT_KEY`, so tokens are verified without network calls.
-3. Add a webhook endpoint at `https://<your-api>/api/v1/webhooks/clerk` for `user.created`, `user.updated` and `user.deleted`, and copy its signing secret into `CLERK_WEBHOOK_SIGNING_SECRET`.
-   - The webhook is optional locally: accounts are also created on the first authenticated request.
-   - To receive webhooks locally, expose port 3000 with a tunnel (for example `ngrok http 3000`).
-4. Make yourself a platform super admin after your first sign-in:
-   ```bash
-   docker compose exec postgres psql -U lendloop -c "UPDATE users SET platform_role='SUPER_ADMIN' WHERE email='you@example.com';"
-   ```
+LendLoop runs its own sign-in (no third-party identity service). Locally it works out of the box:
+
+- `AUTH_JWT_SECRET` signs access tokens. Generate one with `openssl rand -base64 48` (at least 32 characters; different per environment).
+- Verification codes for email **and** SMS are printed to the API log while `EMAIL_PROVIDER=log` / `SMS_PROVIDER=log`.
+- **Google sign-in** (optional): create an OAuth client ID (type *Web application*) in Google Cloud Console → APIs & Services → Credentials, add `http://localhost:3001` (and later your production web origin) under *Authorized JavaScript origins*, and put the client ID in `GOOGLE_CLIENT_ID` here and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in the web app. The Google button stays hidden until it is set.
+- Make yourself a platform super admin after signing up:
+  ```bash
+  docker compose exec postgres psql -U lendloop -c "UPDATE users SET platform_role='SUPER_ADMIN' WHERE email='you@example.com';"
+  ```
 
 ## Before launch (checklist)
 
@@ -101,7 +101,8 @@ Nothing here is needed for local development:
   - Add an Apple Developer account, for iOS; Expo manages the keys.
   - Optionally set `EXPO_ACCESS_TOKEN`.
 - **Storage:** create the production bucket (R2 or S3), keep it private, allow the web origin in its CORS settings for `PUT`, and set the `STORAGE_*` variables.
-- **Clerk:** production keys, the webhook endpoint, and `CLERK_JWT_KEY`.
+- **SMS (Ethiopia):** pick a provider that delivers to Ethio Telecom and Safaricom numbers (e.g. AfroMessage, GeezSMS, or Twilio with a registered sender), implement `SmsSender` in `src/modules/notifications/channels/sms-sender.ts`, and add it to the `SMS_PROVIDER` enum.
+- **Auth:** a fresh `AUTH_JWT_SECRET`, `COOKIE_DOMAIN` set to the shared parent domain of the web and API hosts (e.g. `.lendloop.et`), HTTPS everywhere (refresh cookies are `Secure` in production), and the production origin on the Google OAuth client.
 
 ## Running the production image locally
 
@@ -118,7 +119,7 @@ The project is built phase by phase. Each phase is reviewed before the next one 
 
 1. ✅ Project foundation (structure, config, errors, logging, health, Docker, CI)
 2. ✅ Database (Prisma schema, migrations) and i18n base
-3. ✅ Identity (Clerk) and roles and permissions
+3. ✅ Identity (own sign-in: email/phone + codes, Google) and roles and permissions
 4. ✅ Communities and membership approval
 5. ✅ Categories and catalog (EN/AM), with seed data
 6. ✅ Listings (Rentals tab), photos, search

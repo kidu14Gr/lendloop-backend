@@ -18,7 +18,7 @@ The launch serves a single neighborhood community (admin-approved membership), b
 | Validation     | Zod 4 through Nest's `StandardSchemaValidationPipe`       |
 | Database       | PostgreSQL 17 + Prisma 7 (Phase 2)                        |
 | Cache / queues | Redis 7 + BullMQ (Phase 2/9)                              |
-| Auth           | Clerk (session JWT verification + webhooks)               |
+| Auth           | Own: Argon2id passwords, JWT access + rotating refresh    |
 | API docs       | OpenAPI via `@nestjs/swagger`, at `/docs`                 |
 | Tests          | Vitest (unit next to code, e2e in `test/`)                |
 | Lint / format  | oxlint (type-aware) + Prettier                            |
@@ -56,7 +56,7 @@ lendloop-backend/
 │  │
 │  ├─ modules/                   one folder per business capability
 │  │  ├─ health/                 ✅ /health/live, /health/ready (database, Redis, memory)
-│  │  ├─ auth/                   ✅ Clerk token guard, permissions catalog + guard, decorators, Clerk webhook
+│  │  ├─ auth/                   ✅ sign-up/in, codes, sessions, Google, token guard, permissions catalog + guard
 │  │  ├─ users/                  ✅ account sync, GET/PATCH /me (profile, saved language, permissions)
 │  │  ├─ audit/                  ✅ AuditService: who changed what, written in the same transaction
 │  │  ├─ communities/            ✅ communities, invite codes, membership applications and approval
@@ -131,18 +131,19 @@ Roles map to fine-grained permissions in code (see *Authentication and permissio
 
 ## Authentication and permissions
 
-**Who you are: Clerk.**
-- Clerk handles sign-up, sign-in, passwords, OTP and social login. We never store credentials.
-- The web and mobile apps send Clerk's short-lived session token as `Authorization: Bearer <token>`.
-- `AuthGuard` is global. Every route requires a valid token unless it's marked `@Public()` (health probes, webhooks).
-- The guard verifies the token: locally when `CLERK_JWT_KEY` is set, otherwise through Clerk's cached JWKS. It then loads the local `users` row. On the very first request it creates that row from Clerk's profile, so sign-up works even before the webhook arrives.
-- Suspended, banned and deleted accounts get 403 with `ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED` or `ACCOUNT_DELETED`.
-
-**Keeping profiles in sync.** `POST /api/v1/webhooks/clerk` handles `user.created`, `user.updated` and `user.deleted`.
-- The Svix signature is verified over the raw body.
-- Stale or out-of-order events are ignored, using `users.identity_synced_at`.
-- Deleted users are anonymized, not removed, because loans and reviews still reference them.
-- Clerk owns email, phone, names and avatar. LendLoop owns display name, bio, saved language and roles. Phone-only accounts are allowed: an account needs an email or a phone (CHECK `users_contact_chk`).
+**Who you are: our own sign-in** (`src/modules/auth`).
+- **Sign-up** with email *or* phone (Ethiopian formats are normalized to E.164) plus a password. A 6-digit code is sent by email or SMS; the account is usable once the code is confirmed.
+- **Passwords:** Argon2id (OWASP parameters), rehashed when parameters change. Weak passwords (common, repetitive, containing the email/phone) are refused with `PASSWORD_TOO_WEAK`. Unknown accounts still run a dummy verification, so timing doesn't reveal which accounts exist.
+- **Codes** (`verification_codes`): stored as HMAC-SHA256, expire after 10 minutes, 5 attempts, single use. Sending is limited per destination (60 s between codes of the same kind, 5 per hour).
+- **Tokens:**
+  - The access token is a 15-minute JWT (HS256, `AUTH_JWT_SECRET`) with the user and session ids. The web app keeps it in memory only.
+  - The refresh token is a random 32-byte value, stored hashed in `auth_sessions`, sent as an httpOnly cookie scoped to `/api/v1/auth` (mobile apps ask for it in the body with `x-auth-transport: body`). It rotates on every use; replaying an old one revokes the session (theft detection).
+  - A readable `ll_session=1` cookie only tells the web app's server that someone is signed in (for redirects); it grants nothing.
+- `AuthGuard` is global. Every route requires a valid token unless it's marked `@Public()`. Besides the signature it checks that the session is still active, so signing out or "sign out other devices" takes effect immediately.
+- **Google:** the web app gets an ID token from Google Identity Services; the API verifies it against Google's keys (`GOOGLE_CLIENT_ID` audience) and links accounts by verified email.
+- **Abuse limits** (Redis, per environment): sign-up 10/h per IP, sign-in lockout after 10 failures per account in 15 min, 50 attempts per IP in 15 min, password reset 10/h per IP. Forgot-password answers the same way whether or not the account exists.
+- Suspended, banned and deleted accounts get 403 with `ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED` or `ACCOUNT_DELETED`. Deleted users are anonymized, not removed, because loans and reviews still reference them.
+- Account endpoints: `GET /me/sessions` (devices), `DELETE /me/sessions/:id`, `POST /me/sessions/revoke-others`, `POST /me/password`.
 
 **What you can do: permissions.** `src/modules/auth/permissions.ts` is the single catalog.
 - Routes declare what they need with `@RequirePermissions(Permission.X)`, and the global `PermissionsGuard` enforces it.
@@ -274,7 +275,7 @@ REQUESTED ──approve──► APPROVED ──pickup──► PICKED_UP ──
   - Messages are paged newest first. Senders can delete their own messages (the text is removed for both sides).
   - `POST …/read` stores `last_read_at`, which drives unread counts and "seen" ticks (`otherLastReadAt`).
 - **Live updates:**
-  - The apps keep one Server-Sent Events stream open at `GET /api/v1/events`, authenticated with the Clerk token in the `Authorization` header.
+  - The apps keep one Server-Sent Events stream open at `GET /api/v1/events`, authenticated with the access token in the `Authorization` header.
     - Web clients use `@microsoft/fetch-event-source`. Expo uses `react-native-sse`.
   - Event types: `message.created`, `message.deleted`, `conversation.read`, `conversation.created` and `share.response.updated`, plus `ready` on connect and a `ping` every 25 s.
   - `RealtimeService` publishes to Redis channel `rt:user:<id>`. Each API instance holds one subscriber connection and forwards events to its local streams, so it works with several instances.
@@ -335,7 +336,7 @@ request
   → security headers, CORS
   → body parser (1 MB limit)
   → RequestContextMiddleware  AsyncLocalStorage store + locale (after body parsing on purpose)
-  → AuthGuard                 Clerk token → user (+ saved language if none requested)
+  → AuthGuard                 access token + live session → user (+ saved language if none requested)
   → PermissionsGuard          @RequirePermissions (platform or :communityId scope)
   → validation pipe (Zod)     → 400 VALIDATION_FAILED with per-field details
   → controller → service
@@ -385,7 +386,7 @@ request
 
 | Decision                                     | Why                                                                                              |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Express adapter, pinned                      | Most compatible with Clerk/svix webhooks and upload middleware. Nest 13 changes the default.      |
+| Express adapter, pinned                      | Most compatible with cookie and upload middleware. Nest 13 changes the default.                  |
 | Zod over class-validator                     | One schema for validation, types and Swagger. Schemas can be shared with web and mobile.          |
 | Prisma 7, pinned to `^7`                     | v8 is still a release candidate, and `npm i prisma` already pulls it.                             |
 | Built-in `ConsoleLogger` JSON over pino      | Nest 12 has native JSON + redaction, so there's one fewer dependency. Docker collects stdout.     |
@@ -396,8 +397,7 @@ request
 | UUIDv7 primary keys                          | Time-ordered (good index locality), safe to expose in URLs, generated without a round-trip.      |
 | pg_trgm trigram search                       | Postgres has no Amharic dictionary. Trigrams give typo-tolerant search for Ge'ez script and English alike. |
 | Translations as JSONB (`{ en, am }`)         | Simple, one row per entity, English required as fallback, and new languages don't need schema changes. |
-| Clerk + our own guards, not `@nestjs/authentication` | That package runs its own sign-in, sessions and token signing. Clerk already does that, so we only verify Clerk's tokens. |
-| Clerk webhook verified with Clerk's SDK, not `@nestjs/webhooks` | One receiver doesn't justify the outbox module that `@nestjs/webhooks` requires. Handlers are idempotent instead. |
+| Own auth module, not `@nestjs/authentication` | We needed SMS codes for Ethiopian numbers, configurable password rules and phone-first sign-up; a small, fully tested module keeps every rule visible. |
 | Account created on first request *and* by webhook | Sign-up works locally without exposing a webhook tunnel. The webhook keeps later profile changes in sync. |
 | Permissions in code, roles in the database   | Permission changes ship with code review and tests. Admins only assign roles.                     |
 | Live updates over SSE + Redis pub/sub, not WebSockets | Chat needs server→client push only (sending is a normal POST). SSE is plain HTTP: no new packages, works through Nginx, and scales across instances via Redis. Typing indicators would need WebSockets later. |
