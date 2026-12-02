@@ -10,6 +10,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { validateEnv } from './config/env.schema.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
+import { RateLimitModule } from './infra/rate-limit/rate-limit.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 import { QueueModule } from './infra/queue/queue.module.js';
 import { RealtimeModule } from './infra/realtime/realtime.module.js';
@@ -42,12 +43,13 @@ import { UsersModule } from './modules/users/users.module.js';
     // ── Infrastructure ──
     PrismaModule,
     RedisModule,
+    RateLimitModule,
     StorageModule,
     RealtimeModule,
     QueueModule,
 
     // ── Feature modules ──
-    AuthModule, // global guards: every route needs a Clerk token unless @Public()
+    AuthModule, // global guards: every route needs an access token unless @Public()
     AuditModule,
     HealthModule,
     UsersModule,

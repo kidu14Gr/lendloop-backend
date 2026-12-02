@@ -3,8 +3,7 @@ import { validateEnv } from './env.schema.js';
 const base = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
-  CLERK_SECRET_KEY: 'sk_test_abc',
-  CLERK_WEBHOOK_SIGNING_SECRET: 'whsec_abc',
+  AUTH_JWT_SECRET: 'x'.repeat(32),
   STORAGE_BUCKET: 'lendloop',
   STORAGE_ACCESS_KEY_ID: 'key',
   STORAGE_SECRET_ACCESS_KEY: 'secret',

@@ -20,7 +20,7 @@ export class RealtimeController {
     summary: 'Live event stream (Server-Sent Events)',
     description:
       'Keep one open per signed-in app. Events: `message.created`, `message.deleted`, `conversation.read`, `conversation.created`, plus `ping` every 25 s. ' +
-      'Send the Clerk token in the Authorization header (web: @microsoft/fetch-event-source; Expo: react-native-sse). Reconnect with a fresh token when it closes.',
+      'Send the access token in the Authorization header (the web app reads the stream with fetch; Expo: react-native-sse). Reconnect with a fresh token when it closes.',
   })
   stream(@CurrentUser() user: User): Observable<MessageEvent> {
     return new Observable<MessageEvent>((subscriber) => {

@@ -3,7 +3,7 @@ import { SUPPORTED_LOCALES } from '../../common/i18n/locale.js';
 
 /**
  * Fields a user may change about themselves. Email, phone, names and avatar
- * are owned by Clerk (changed in the Clerk account UI, synced by webhook).
+ * are changed through dedicated, verified flows (not this endpoint).
  */
 export const updateMeSchema = z
   .strictObject({

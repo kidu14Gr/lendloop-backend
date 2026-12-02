@@ -212,13 +212,18 @@ model Community {
 
 model User {
   id                 String       @id @default(uuid(7)) @db.Uuid
-  /// Clerk user id (user_...). Clerk owns credentials; we never store passwords.
-  clerkId            String       @unique @map("clerk_id") @db.VarChar(64)
   /// Always stored lower-cased. Optional: many users sign up with a phone number only.
   /// At least one of email / phone is required (CHECK users_contact_chk).
   email              String?      @unique @db.VarChar(320)
   /// E.164 format, e.g. +251911234567
   phone              String?      @unique @db.VarChar(20)
+  /// Argon2id hash. NULL for accounts that only sign in with Google.
+  passwordHash       String?      @map("password_hash")
+  /// When the email / phone was proven with a code (or by Google). Sign-in with an
+  /// identifier requires it to be verified.
+  emailVerifiedAt    DateTime?    @map("email_verified_at") @db.Timestamptz(3)
+  phoneVerifiedAt    DateTime?    @map("phone_verified_at") @db.Timestamptz(3)
+  passwordChangedAt  DateTime?    @map("password_changed_at") @db.Timestamptz(3)
   firstName          String?      @map("first_name") @db.VarChar(80)
   lastName           String?      @map("last_name") @db.VarChar(80)
   displayName        String       @map("display_name") @db.VarChar(120)
@@ -231,13 +236,14 @@ model User {
   platformRole       PlatformRole @default(USER) @map("platform_role")
   status             UserStatus   @default(ACTIVE)
   lastSeenAt         DateTime?    @map("last_seen_at") @db.Timestamptz(3)
-  /// Clerk's `updated_at` of the last profile we synced. Older webhook events are ignored (they can arrive out of order).
-  identitySyncedAt   DateTime?    @map("identity_synced_at") @db.Timestamptz(3)
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Soft delete / anonymization marker. Rows are never hard-deleted (loan history).
   deletedAt          DateTime?    @map("deleted_at") @db.Timestamptz(3)
 
+  authSessions        AuthSession[]
+  verificationCodes   VerificationCode[]
+  oauthAccounts       OAuthAccount[]
   memberships         Membership[]              @relation("MembershipUser")
   reviewedMemberships Membership[]              @relation("MembershipReviewer")
   inviteCodesCreated  InviteCode[]
@@ -777,4 +783,82 @@ model PlatformSetting {
   updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("platform_settings")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Authentication (own system: email/phone + password, verification codes, Google)
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum VerificationPurpose {
+  SIGN_UP
+  PASSWORD_RESET
+}
+
+enum VerificationChannel {
+  EMAIL
+  SMS
+}
+
+enum OAuthProvider {
+  GOOGLE
+}
+
+/// One signed-in device. The refresh token rotates on every use; only hashes are stored.
+model AuthSession {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  /// SHA-256 of the current refresh token.
+  refreshTokenHash  String    @unique @map("refresh_token_hash") @db.Char(64)
+  /// SHA-256 of the previous token: presenting it again (after a short grace period) means theft.
+  previousTokenHash String?   @map("previous_token_hash") @db.Char(64)
+  rotatedAt         DateTime? @map("rotated_at") @db.Timestamptz(3)
+  userAgent         String?   @map("user_agent") @db.VarChar(400)
+  ipAddress         String?   @map("ip_address") @db.VarChar(64)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt        DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([previousTokenHash])
+  @@map("auth_sessions")
+}
+
+/// A 6-digit code sent by email or SMS (sign-up verification, password reset).
+model VerificationCode {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  userId      String              @map("user_id") @db.Uuid
+  purpose     VerificationPurpose
+  channel     VerificationChannel
+  /// Email address or E.164 phone the code was sent to.
+  destination String              @db.VarChar(320)
+  /// HMAC of the code (never stored in clear).
+  codeHash    String              @map("code_hash") @db.Char(64)
+  attempts    Int                 @default(0)
+  expiresAt   DateTime            @map("expires_at") @db.Timestamptz(3)
+  consumedAt  DateTime?           @map("consumed_at") @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_codes")
+}
+
+/// External sign-in linked to a user (Google today).
+model OAuthAccount {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  provider       OAuthProvider
+  providerUserId String        @map("provider_user_id") @db.VarChar(255)
+  email          String?       @db.VarChar(320)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_accounts")
 }

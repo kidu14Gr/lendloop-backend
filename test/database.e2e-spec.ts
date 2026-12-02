@@ -18,14 +18,12 @@ describe('Database schema (e2e)', () => {
     });
     const owner = await prisma.user.create({
       data: {
-        clerkId: 'user_owner',
         email: 'owner@example.com',
         displayName: 'Owner',
       },
     });
     const borrower = await prisma.user.create({
       data: {
-        clerkId: 'user_borrower',
         email: 'borrower@example.com',
         displayName: 'Borrower',
       },
@@ -235,7 +233,6 @@ describe('Database schema (e2e)', () => {
     await expect(
       prisma.user.create({
         data: {
-          clerkId: 'user_x',
           email: 'Mixed@Example.com',
           displayName: 'X',
         },

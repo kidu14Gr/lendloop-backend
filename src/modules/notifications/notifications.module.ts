@@ -7,6 +7,7 @@ import {
   ResendEmailSender,
 } from './channels/email-sender.js';
 import { PushGateway, WebAndExpoPushGateway } from './channels/push-gateway.js';
+import { LogSmsSender, SmsSender } from './channels/sms-sender.js';
 import { DevicesService } from './devices.service.js';
 import { NotificationDeliveryService } from './notification-delivery.service.js';
 import { NotificationsController } from './notifications.controller.js';
@@ -28,6 +29,8 @@ import {
     DevicesService,
     { provide: NotificationDispatcher, useClass: QueueNotificationDispatcher },
     { provide: PushGateway, useClass: WebAndExpoPushGateway },
+    // SMS_PROVIDER=log today; an Ethiopian SMS gateway is added here later.
+    { provide: SmsSender, useClass: LogSmsSender },
     {
       provide: EmailSender,
       inject: [ConfigService],
@@ -37,6 +40,11 @@ import {
           : new LogEmailSender(),
     },
   ],
-  exports: [NotificationsService, NotificationDeliveryService],
+  exports: [
+    NotificationsService,
+    NotificationDeliveryService,
+    EmailSender,
+    SmsSender,
+  ],
 })
 export class NotificationsModule {}

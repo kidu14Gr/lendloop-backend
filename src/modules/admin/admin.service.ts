@@ -99,7 +99,8 @@ export class AdminService {
 
     return {
       id: user.id,
-      clerkId: user.clerkId,
+      emailVerified: user.emailVerifiedAt !== null,
+      phoneVerified: user.phoneVerifiedAt !== null,
       displayName: user.displayName,
       email: user.email,
       phone: user.phone,

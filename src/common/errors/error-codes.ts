@@ -30,18 +30,36 @@ export const ErrorCode = {
   ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
   /** The account is permanently banned. */
   ACCOUNT_BANNED: 'ACCOUNT_BANNED',
-  /** The account was deleted (in Clerk); its data is anonymized. */
+  /** The account was deleted; its data is anonymized. */
   ACCOUNT_DELETED: 'ACCOUNT_DELETED',
   /** The sign-in has neither an email nor a phone number. */
   CONTACT_REQUIRED: 'CONTACT_REQUIRED',
   /** The email/phone already belongs to another account. */
   IDENTITY_CONFLICT: 'IDENTITY_CONFLICT',
-  /** Clerk could not be reached while creating the account. Retry later. */
-  IDENTITY_PROVIDER_UNAVAILABLE: 'IDENTITY_PROVIDER_UNAVAILABLE',
   /** The user is not an active member of the community in the URL. */
   NOT_COMMUNITY_MEMBER: 'NOT_COMMUNITY_MEMBER',
-  /** A webhook's signature, timestamp or headers are invalid. */
-  WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
+
+  // Authentication (own system)
+  /** An account with this email or phone already exists — sign in instead. */
+  ACCOUNT_EXISTS: 'ACCOUNT_EXISTS',
+  /** Wrong email/phone or password (deliberately vague). */
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  /** The email/phone isn't verified yet; a new code was sent (params: verificationId, channel, destination). */
+  ACCOUNT_NOT_VERIFIED: 'ACCOUNT_NOT_VERIFIED',
+  /** Wrong, expired or used code (params.reason: wrong | expired | too_many_attempts; params.attemptsLeft). */
+  VERIFICATION_INVALID: 'VERIFICATION_INVALID',
+  /** Slow down: too many attempts (params.retryAfterSeconds). */
+  TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',
+  /** The password is too easy to guess (params.reason: common | repetitive | contains_identifier). */
+  PASSWORD_TOO_WEAK: 'PASSWORD_TOO_WEAK',
+  /** The current password is wrong (when changing it). */
+  CURRENT_PASSWORD_INVALID: 'CURRENT_PASSWORD_INVALID',
+  /** The session ended (signed out, expired or revoked) — sign in again. */
+  SESSION_EXPIRED: 'SESSION_EXPIRED',
+  /** Google sign-in isn't configured on this server. */
+  GOOGLE_SIGN_IN_DISABLED: 'GOOGLE_SIGN_IN_DISABLED',
+  /** The Google sign-in could not be verified. */
+  GOOGLE_TOKEN_INVALID: 'GOOGLE_TOKEN_INVALID',
 
   // Communities & membership (Phase 4)
   /** The community is closed to new activity. */

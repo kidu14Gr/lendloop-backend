@@ -1,40 +1,40 @@
+import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
 import type {
   CommunityRole,
   PlatformRole,
 } from '../../src/generated/prisma/client.js';
 import type { PrismaService } from '../../src/infra/prisma/prisma.service.js';
-import { bearer, fakeClerkUser } from './fake-auth.js';
+import { SessionsService } from '../../src/modules/auth/sessions.service.js';
+import { TokenService } from '../../src/modules/auth/token.service.js';
 
 export interface TestAccount {
   id: string;
-  clerkId: string;
-  /** `Authorization` header value. */
+  email: string;
+  /** `Authorization` header value (a real access token for a real session). */
   auth: string;
 }
 
-/** Signs up a fake Clerk user through the API (first request creates the account). */
+/** Creates a verified account with a signed-in session (test setup shortcut). */
 export async function signUp(
   app: NestExpressApplication,
   prisma: PrismaService,
   options: { platformRole?: PlatformRole; displayName?: string } = {},
 ): Promise<TestAccount> {
-  const profile = fakeClerkUser(
-    options.displayName
-      ? { firstName: options.displayName, lastName: null }
-      : {},
-  );
-  const auth = bearer(profile.externalId);
-  await request(app.getHttpServer())
-    .get('/api/v1/me')
-    .set('Authorization', auth)
-    .expect(200);
-  const user = await prisma.user.update({
-    where: { clerkId: profile.externalId },
-    data: { platformRole: options.platformRole ?? 'USER' },
+  const tag = randomUUID().slice(0, 8);
+  const user = await prisma.user.create({
+    data: {
+      email: `user-${tag}@example.com`,
+      emailVerifiedAt: new Date(),
+      displayName: options.displayName ?? `Test ${tag}`,
+      platformRole: options.platformRole ?? 'USER',
+    },
   });
-  return { id: user.id, clerkId: profile.externalId, auth };
+  const session = await app.get(SessionsService).create(user.id, {});
+  const access = await app
+    .get(TokenService)
+    .issue({ userId: user.id, sessionId: session.sessionId });
+  return { id: user.id, email: user.email!, auth: `Bearer ${access.token}` };
 }
 
 /** Inserts an ACTIVE membership directly (test setup shortcut). */
@@ -45,13 +45,7 @@ export async function addMember(
   role: CommunityRole = 'MEMBER',
 ): Promise<string> {
   const membership = await prisma.membership.create({
-    data: {
-      communityId,
-      userId,
-      role,
-      status: 'ACTIVE',
-      joinedAt: new Date(),
-    },
+    data: { communityId, userId, role, status: 'ACTIVE', joinedAt: new Date() },
   });
   return membership.id;
 }

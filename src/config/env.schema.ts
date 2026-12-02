@@ -49,28 +49,26 @@ export const envSchema = z
     DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
 
-    // ── Clerk (authentication) ──
-    /** Backend API key, used to verify tokens (JWKS) and read user profiles. */
-    CLERK_SECRET_KEY: z
-      .string()
-      .regex(
-        /^sk_(test|live)_/,
-        'must be a Clerk secret key (sk_test_… / sk_live_…)',
-      ),
-    /**
-     * Optional PEM public key ("JWT public key" in the Clerk dashboard). When set,
-     * tokens are verified locally with no network call. `\n` escapes are allowed.
-     */
-    CLERK_JWT_KEY: z
-      .string()
-      .optional()
-      .transform((value) => value?.replace(/\\n/g, '\n') || undefined),
-    /** Origins allowed in the token's `azp` claim (the web app). Empty = not checked. */
-    CLERK_AUTHORIZED_PARTIES: csv.default([]),
-    /** Signing secret of the Clerk webhook endpoint (whsec_…). */
-    CLERK_WEBHOOK_SIGNING_SECRET: z
-      .string()
-      .startsWith('whsec_', 'must be a webhook signing secret (whsec_…)'),
+    // ── Authentication (own system) ──
+    /** Signs access tokens (HS256). At least 32 random characters; never share it. */
+    AUTH_JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    ACCESS_TOKEN_TTL_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(60)
+      .default(15),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    /** Cookie domain shared by web and API in production, e.g. `.lendloop.et`. Empty = API host. */
+    COOKIE_DOMAIN: z.string().optional(),
+    /** Send cookies over HTTPS only. Defaults to true in production. */
+    COOKIE_SECURE: z.stringbool().optional(),
+    /** Google sign-in (OAuth client ID from Google Cloud). Empty = Google sign-in disabled. */
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    /** `log` prints SMS codes to the console (development). Real providers plug in later. */
+    SMS_PROVIDER: z.enum(['log']).default('log'),
+    /** Multiplies every auth rate limit (tests raise it). */
+    AUTH_RATE_LIMIT_MULTIPLIER: z.coerce.number().positive().default(1),
 
     // ── Object storage (S3-compatible: SeaweedFS locally, R2/S3 in production) ──
     /** Omit for AWS S3. R2: https://<account>.r2.cloudflarestorage.com, local: http://localhost:8333 */

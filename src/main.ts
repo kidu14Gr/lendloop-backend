@@ -17,8 +17,6 @@ async function bootstrap(): Promise<void> {
     new ExpressAdapter(),
     {
       bufferLogs: true,
-      // Keep the exact request bytes for webhook signature checks (Clerk).
-      rawBody: true,
     },
   );
 
