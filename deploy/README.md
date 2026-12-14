@@ -2,6 +2,8 @@
 
 One Ubuntu server runs everything with Docker Compose behind Caddy, which handles HTTPS automatically.
 
+The free setup is an Oracle Cloud **Always Free** ARM VM (Ampere A1), a free `<ip>.sslip.io` domain, and GitHub Actions + GHCR (free for public repos). Images are built for **arm64** by default. On an x86 server, set the repository variable `SERVER_ARCH=amd64` in both repos.
+
 ```
 Internet ──443──▶ Caddy ─┬─ /api/*, /health/*  → api      (NestJS)
                          ├─ /lendloop/*         → storage  (SeaweedFS, S3 API: photos & proofs)
@@ -29,7 +31,7 @@ Push to `main` in either repo and GitHub Actions does the following:
 | `Caddyfile`               | Routing and HTTPS                                                                               |
 | `scripts/deploy.sh`       | Pulls an image and restarts the service (migrates first for the API)                            |
 | `scripts/backup.sh`       | Nightly `pg_dump` into `backups/`, keeping the newest 14                                        |
-| `scripts/setup-server.sh` | One-time server preparation (run as root)                                                       |
+| `scripts/setup-server.sh` | One-time server preparation (`sudo bash setup-server.sh`)                                       |
 
 ## Everyday commands (as `deploy` on the server)
 
@@ -99,11 +101,12 @@ Uploaded photos live in the `lendloop_storage-data` Docker volume. Back that up 
 
 ## Troubleshooting
 
-| Symptom                                   | Check                                                                                                                             |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Site doesn't load, or a certificate error | `logs caddy`. Ports 80/443 must be open in the firewall **and** in the cloud provider's firewall. DNS must point at the server.   |
-| 502 Bad Gateway                           | `ps`: is api/web running? Then `logs api`. The usual cause is a bad `.env` value; the API prints which variable is wrong.         |
-| Photos fail to upload                     | `logs storage`. Check that `STORAGE_BUCKET` in `.env` matches the path in the Caddyfile (default `lendloop`).                     |
-| Deploy job fails at SSH                   | Check the secrets `SSH_HOST`, `SSH_USER` (`deploy`) and `SSH_PRIVATE_KEY` (the whole private key, including the BEGIN/END lines). |
-| `denied` when pulling an image by hand    | Run `docker login ghcr.io -u <github-user>` with a token that has `read:packages`, or make the packages public on GitHub.         |
-| Disk filling up                           | `docker system df`, then `docker image prune -a`.                                                                                 |
+| Symptom                                     | Check                                                                                                                                                                                                                   |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site doesn't load, or a certificate error   | `logs caddy`. Ports 80/443 must be open on the server **and** in the cloud firewall. On Oracle that is the subnet's Security List: add ingress rules for TCP 80 and 443 from `0.0.0.0/0`. DNS must point at the server. |
+| 502 Bad Gateway                             | `ps`: is api/web running? Then `logs api`. The usual cause is a bad `.env` value; the API prints which variable is wrong.                                                                                               |
+| Photos fail to upload                       | `logs storage`. Check that `STORAGE_BUCKET` in `.env` matches the path in the Caddyfile (default `lendloop`).                                                                                                           |
+| Deploy job fails at SSH                     | Check the secrets `SSH_HOST`, `SSH_USER` (`deploy`) and `SSH_PRIVATE_KEY` (the whole private key, including the BEGIN/END lines).                                                                                       |
+| `denied` when pulling an image by hand      | Run `docker login ghcr.io -u <github-user>` with a token that has `read:packages`, or make the packages public on GitHub.                                                                                               |
+| `exec format error` when a container starts | The image was built for the wrong CPU. Set `SERVER_ARCH` (`arm64` or `amd64`) to match `uname -m` on the server, then re-run both workflows.                                                                            |
+| Disk filling up                             | `docker system df`, then `docker image prune -a`.                                                                                                                                                                       |

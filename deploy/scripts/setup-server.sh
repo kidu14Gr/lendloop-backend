@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-time preparation of a fresh Ubuntu 24.04 server for LendLoop.
-# Run as root:   curl -fsSL <raw url of this file> | bash      (or copy it and: sudo bash setup-server.sh)
+# Run with sudo:  sudo bash setup-server.sh
+# Works on Oracle Cloud Always Free (login user "ubuntu") and on any other Ubuntu VPS (root).
 #
 # Does: updates, Docker, firewall (22/80/443), 2 GB swap, automatic security updates,
 # a "deploy" user (SSH key copied from root) that may run docker, /opt/lendloop, nightly backups.
@@ -9,13 +10,13 @@ set -euo pipefail
 DEPLOY_USER=${DEPLOY_USER:-deploy}
 APP_DIR=/opt/lendloop
 
-[[ $EUID -eq 0 ]] || { echo "Run as root (sudo bash $0)"; exit 1; }
+[[ $EUID -eq 0 ]] || { echo "Run with sudo: sudo bash $0"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 
 echo "==> System updates"
 apt-get update -y
 apt-get upgrade -y
-apt-get install -y ca-certificates curl ufw unattended-upgrades fail2ban
+apt-get install -y ca-certificates curl unattended-upgrades fail2ban
 
 echo "==> Docker"
 if ! command -v docker >/dev/null; then
@@ -24,11 +25,23 @@ fi
 systemctl enable --now docker
 
 echo "==> Firewall"
-ufw allow OpenSSH
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw allow 443/udp
-ufw --force enable
+if [[ -f /etc/iptables/rules.v4 ]]; then
+  # Oracle Cloud images manage iptables themselves (ufw would conflict): open 80/443 before
+  # their final REJECT rule and save. Also open them in the VCN security list (see guide).
+  for rule in "-p tcp --dport 80" "-p tcp --dport 443" "-p udp --dport 443"; do
+    # shellcheck disable=SC2086
+    iptables -C INPUT -m state --state NEW $rule -j ACCEPT 2>/dev/null ||
+      iptables -I INPUT 5 -m state --state NEW $rule -j ACCEPT
+  done
+  netfilter-persistent save
+else
+  apt-get install -y ufw
+  ufw allow OpenSSH
+  ufw allow 80/tcp
+  ufw allow 443/tcp
+  ufw allow 443/udp
+  ufw --force enable
+fi
 
 echo "==> Swap (2 GB)"
 if ! swapon --show | grep -q /swapfile; then
@@ -48,8 +61,15 @@ if ! id "$DEPLOY_USER" >/dev/null 2>&1; then
 fi
 usermod -aG docker "$DEPLOY_USER"
 install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh"
-if [[ -f /root/.ssh/authorized_keys ]]; then
-  cat /root/.ssh/authorized_keys >> "/home/$DEPLOY_USER/.ssh/authorized_keys"
+# Let the same SSH key(s) that logged in here log in as the deploy user.
+KEY_SOURCES=(/root/.ssh/authorized_keys)
+if [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then
+  KEY_SOURCES+=("/home/$SUDO_USER/.ssh/authorized_keys")
+fi
+for keys in "${KEY_SOURCES[@]}"; do
+  if [[ -f $keys ]]; then cat "$keys" >> "/home/$DEPLOY_USER/.ssh/authorized_keys"; fi
+done
+if [[ -f /home/$DEPLOY_USER/.ssh/authorized_keys ]]; then
   sort -u -o "/home/$DEPLOY_USER/.ssh/authorized_keys" "/home/$DEPLOY_USER/.ssh/authorized_keys"
   chown "$DEPLOY_USER:$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh/authorized_keys"
   chmod 600 "/home/$DEPLOY_USER/.ssh/authorized_keys"

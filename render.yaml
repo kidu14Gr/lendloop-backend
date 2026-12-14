@@ -1,0 +1,68 @@
+# Render Blueprint: the free hosting setup (API + Redis). The web app runs on Vercel,
+# the database on Neon and photos on Backblaze B2. Guide: docs/DEPLOY-FREE.md
+#
+# Render → New → Blueprint → pick this repo. It asks for every `sync: false` value.
+# Database migrations run in GitHub Actions (job "migrate"); `checksPass` makes Render
+# deploy only after they succeed.
+
+services:
+  - type: web
+    name: lendloop-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL # Neon connection string (direct, not "-pooler")
+        sync: false
+      - key: DB_POOL_MAX
+        value: '5'
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: lendloop-redis
+          property: connectionString
+      - key: AUTH_JWT_SECRET
+        generateValue: true
+      # Your Vercel address, e.g. https://lendloop.vercel.app (no trailing slash)
+      - key: APP_WEB_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      # Browser → Vercel → Render's load balancer → API: two proxies in front.
+      - key: TRUST_PROXY
+        value: '2'
+      # Backblaze B2 (S3-compatible), e.g. https://s3.eu-central-003.backblazeb2.com
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_REGION # e.g. eu-central-003
+        sync: false
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ACCESS_KEY_ID # B2 keyID
+        sync: false
+      - key: STORAGE_SECRET_ACCESS_KEY # B2 applicationKey
+        sync: false
+      - key: STORAGE_FORCE_PATH_STYLE
+        value: 'true'
+      - key: GOOGLE_CLIENT_ID # optional: empty = Google sign-in off
+        sync: false
+      - key: EMAIL_PROVIDER # "log" = codes appear in Render's Logs tab
+        value: log
+      - key: JOBS_ENABLED
+        value: 'true'
+      - key: SWAGGER_ENABLED
+        value: 'false'
+
+  - type: keyvalue
+    name: lendloop-redis
+    plan: free
+    region: frankfurt
+    # Queues (BullMQ) must never have their keys evicted.
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # reachable only from Render services
