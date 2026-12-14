@@ -39,6 +39,11 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgresql://lendloop:lendloop@localhost:5432/lendloop_test
       REDIS_URL: redis://localhost:6379
+      # Placeholders so the app's env validation passes (check:imports); not real secrets.
+      AUTH_JWT_SECRET: ci-placeholder-secret-not-used-anywhere-0123456789
+      STORAGE_BUCKET: lendloop
+      STORAGE_ACCESS_KEY_ID: ci
+      STORAGE_SECRET_ACCESS_KEY: ci
 
     steps:
       - uses: actions/checkout@v4
