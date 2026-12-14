@@ -1,0 +1,46 @@
+# Automatic HTTPS (Let's Encrypt) for {$DOMAIN}; HTTP redirects to HTTPS.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API and its health probes. Server-Sent Events (/api/v1/events) stream unbuffered.
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
+	}
+
+	# Object storage, path-style: /<bucket>/<key>. The Host header is passed through
+	# unchanged, so the signatures on presigned URLs stay valid.
+	handle /{$STORAGE_BUCKET}/* {
+		request_body {
+			max_size 15MB
+		}
+		reverse_proxy storage:8333
+	}
+
+	handle {
+		reverse_proxy web:3001
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Optional: send www to the bare domain (only if WWW DNS exists).
+# www.{$DOMAIN} {
+# 	redir https://{$DOMAIN}{uri} permanent
+# }

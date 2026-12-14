@@ -1,0 +1,118 @@
+# LendLoop production stack: one VPS, one domain, automatic HTTPS.
+#
+#   https://DOMAIN/            → web (Next.js)
+#   https://DOMAIN/api/…       → api (NestJS)        https://DOMAIN/health/… → api probes
+#   https://DOMAIN/BUCKET/…    → storage (S3-compatible, photos & proofs via signed URLs)
+#
+# Lives in /opt/lendloop on the server together with `.env` (secrets, never in git).
+# GitHub Actions copies this folder there and runs scripts/deploy.sh on every push to main.
+# Manual use:  cd /opt/lendloop && docker compose ps | logs -f api | restart web
+
+name: lendloop
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '10m', max-file: '5' }
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-lendloop}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+  web:
+    image: ghcr.io/${GHCR_OWNER}/lendloop-web:${WEB_TAG:-main}
+    restart: unless-stopped
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: 3001
+    # Server-rendered pages call the API at https://DOMAIN — route that to Caddy on this host.
+    extra_hosts: ['${DOMAIN}:host-gateway']
+    logging: *logging
+
+  # Applies pending database migrations, then exits (run by deploy.sh before the API).
+  migrate:
+    image: ghcr.io/${GHCR_OWNER}/lendloop-api-migrate:${API_TAG:-main}
+    profiles: ['tools']
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+
+  api:
+    image: ghcr.io/${GHCR_OWNER}/lendloop-api:${API_TAG:-main}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      APP_WEB_URL: https://${DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN}
+      # One proxy (Caddy) in front: real client IPs for rate limits and audit logs.
+      TRUST_PROXY: '1'
+      # Signed upload/download URLs must point at the public HTTPS address.
+      STORAGE_ENDPOINT: https://${DOMAIN}
+      STORAGE_FORCE_PATH_STYLE: 'true'
+    # Reach our own domain through Caddy on this host (no trip out to the internet).
+    extra_hosts: ['${DOMAIN}:host-gateway']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: ['postgres-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes: ['redis-data:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  storage:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: ['mini', '-dir=/data']
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY}
+      S3_BUCKET: ${STORAGE_BUCKET:-lendloop}
+    volumes: ['storage-data:/data']
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:
+  storage-data:

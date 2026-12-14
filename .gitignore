@@ -12,6 +12,7 @@ src/generated/
 .env
 .env.*
 !.env.example
+!deploy/.env.production.example
 
 # Test & coverage
 coverage/
