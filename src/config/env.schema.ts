@@ -87,9 +87,12 @@ export const envSchema = z
     /** Web app base URL, for links in emails and push notifications. */
     APP_WEB_URL: z.url().default('http://localhost:3001'),
     /** `log` writes emails to the log (development); `resend` sends them. */
-    EMAIL_PROVIDER: z.enum(['log', 'resend']).default('log'),
+    EMAIL_PROVIDER: z.enum(['log', 'resend', 'brevo']).default('log'),
     EMAIL_FROM: z.string().min(3).default('LendLoop <no-reply@lendloop.local>'),
     RESEND_API_KEY: z.string().optional(),
+    BREVO_API_KEY: z.string().optional(),
+    /** Also write every email (codes included) to the log while sending it for real. */
+    EMAIL_LOG_COPY: z.stringbool().default(false),
     /** Browser push (VAPID). Generate once: npx web-push generate-vapid-keys */
     WEB_PUSH_PUBLIC_KEY: z.string().optional(),
     WEB_PUSH_PRIVATE_KEY: z.string().optional(),
@@ -103,6 +106,13 @@ export const envSchema = z
         code: 'custom',
         path: ['RESEND_API_KEY'],
         message: 'Required when EMAIL_PROVIDER=resend',
+      });
+    }
+    if (env.EMAIL_PROVIDER === 'brevo' && !env.BREVO_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BREVO_API_KEY'],
+        message: 'Required when EMAIL_PROVIDER=brevo',
       });
     }
     if (

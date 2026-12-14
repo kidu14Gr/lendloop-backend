@@ -52,8 +52,17 @@ services:
         value: 'true'
       - key: GOOGLE_CLIENT_ID # optional: empty = Google sign-in off
         sync: false
-      - key: EMAIL_PROVIDER # "log" = codes appear in Render's Logs tab
-        value: log
+      # Email: log | brevo | resend. Set in the Render dashboard (kept on Blueprint sync).
+      # log = codes appear in Render's Logs tab. brevo = real email (BREVO_API_KEY + EMAIL_FROM).
+      - key: EMAIL_PROVIDER
+        sync: false
+      - key: EMAIL_FROM # e.g. LendLoop <you@gmail.com> (the sender verified in Brevo)
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      # true = also print emails (codes included) to the log; turn off once delivery works
+      - key: EMAIL_LOG_COPY
+        sync: false
       - key: JOBS_ENABLED
         value: 'true'
       - key: SWAGGER_ENABLED

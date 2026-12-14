@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.schema.js';
 import {
   EmailSender,
+  BrevoEmailSender,
+  CopyToLogEmailSender,
   LogEmailSender,
   ResendEmailSender,
 } from './channels/email-sender.js';
@@ -34,10 +36,17 @@ import {
     {
       provide: EmailSender,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) =>
-        config.get('EMAIL_PROVIDER', { infer: true }) === 'resend'
-          ? new ResendEmailSender(config)
-          : new LogEmailSender(),
+      useFactory: (config: ConfigService<Env, true>): EmailSender => {
+        const provider = config.get('EMAIL_PROVIDER', { infer: true });
+        if (provider === 'log') return new LogEmailSender();
+        const sender =
+          provider === 'brevo'
+            ? new BrevoEmailSender(config)
+            : new ResendEmailSender(config);
+        return config.get('EMAIL_LOG_COPY', { infer: true })
+          ? new CopyToLogEmailSender(sender)
+          : sender;
+      },
     },
   ],
   exports: [

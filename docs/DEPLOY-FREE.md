@@ -16,7 +16,7 @@ Because the browser only ever talks to the Vercel address, the sign-in cookie is
 | Render  | API sleeps after 15 min with no visits; the next visit waits about 1 min. 750 h/month. Redis 25 MB with no persistence (lost on restart). |
 | Neon    | 0.5 GB database; wakes in about 1 s after idle                                                                                            |
 | B2      | 10 GB storage                                                                                                                             |
-| Email   | Stays `log`: verification codes appear in Render → lendloop-api → **Logs**                                                                |
+| Email   | `log` (codes in Render → **Logs**) or **Brevo**: 300 real emails a day, no domain needed (step 7)                                         |
 
 The VPS setup in `deploy/` remains for later (see `deploy/README.md`).
 
@@ -115,7 +115,18 @@ Then create the tables and load the catalog: go to https://github.com/kidu14Gr/l
   3. Put the client ID in Render as `GOOGLE_CLIENT_ID` and in Vercel as `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
   4. Redeploy both.
 - **Keep the API awake:** a free monitor at https://uptimerobot.com that opens `/health/live` every 5 minutes stops Render from sleeping. 750 free hours cover a whole month for one service.
-- **Real emails:** need a domain you own (for Resend, https://resend.com).
+- **Real emails with Brevo** (free, 300 a day, no domain needed):
+  1. Sign up at https://www.brevo.com.
+  2. Go to **Senders, Domains & Dedicated IPs → Senders → Add a sender**, enter your Gmail address, and click the confirmation link Brevo emails you.
+  3. Go to **SMTP & API → API Keys → Generate a new API key** and copy it.
+  4. In Render → lendloop-api → **Environment**, set:
+     - `EMAIL_PROVIDER` = `brevo`
+     - `BREVO_API_KEY` = the key
+     - `EMAIL_FROM` = `LendLoop <your-verified@gmail.com>` (exactly the verified sender)
+     - `EMAIL_LOG_COPY` = `true` (optional: codes also stay in the Logs while you test)
+  5. **Save, rebuild and deploy**, then sign up with a new address and check that inbox, including the spam folder.
+
+  Once email arrives reliably, set `EMAIL_LOG_COPY` = `false` so verification codes stop appearing in the logs. If emails don't arrive, Render's Logs show `Brevo failed with HTTP <status>`: 401 means a wrong key; 400 usually means `EMAIL_FROM` isn't the verified sender. Mail from a Gmail address may land in spam; a domain you own (verified in Brevo or Resend) fixes that later.
 
 ## Troubleshooting
 
