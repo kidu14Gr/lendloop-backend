@@ -177,6 +177,7 @@ export class ReportsService {
 
   /** A moderator takes the report (others see it's being handled). */
   async startReview(actor: User, communityId: string, id: string) {
+    await this.assertNotAboutActor(actor, communityId, id);
     await this.transition(communityId, id, 'review', ['OPEN'], {
       status: 'REVIEWING',
     });
@@ -198,6 +199,7 @@ export class ReportsService {
       where: { id, communityId },
     });
     if (!report) throw this.notFound();
+    this.assertNotAbout(actor, report);
     if (!OPEN_STATUSES.includes(report.status)) {
       throw this.invalid(
         outcome === 'RESOLVED' ? 'resolve' : 'dismiss',
@@ -274,6 +276,28 @@ export class ReportsService {
   }
 
   // ── Helpers ────────────────────────────────────────────────────
+
+  /** Another moderator has to decide reports about your own content. */
+  private assertNotAbout(actor: User, report: Report): void {
+    const snapshot = report.snapshot as { authorId?: string } | null;
+    if (snapshot?.authorId === actor.id) {
+      throw new AppException(ErrorCode.REPORT_ABOUT_YOU, HttpStatus.FORBIDDEN, {
+        message: "You can't handle a report about your own content",
+      });
+    }
+  }
+
+  private async assertNotAboutActor(
+    actor: User,
+    communityId: string,
+    id: string,
+  ): Promise<void> {
+    const report = await this.prisma.report.findFirst({
+      where: { id, communityId },
+    });
+    if (!report) throw this.notFound();
+    this.assertNotAbout(actor, report);
+  }
 
   private async transition(
     communityId: string,

@@ -22,6 +22,8 @@ import {
   listMyLoansQuerySchema,
   noteSchema,
   reasonSchema,
+  type RequestExtensionInput,
+  requestExtensionSchema,
   type RequestLoanInput,
   requestLoanSchema,
   resolveSchema,
@@ -163,6 +165,42 @@ export class LoansController {
     @Body({ schema: noteSchema }) body: z.infer<typeof noteSchema>,
   ) {
     return this.loans.act(user, id, 'return', body.note);
+  }
+
+  @Post(':loanId/extension')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Borrower asks for a later due date',
+    description:
+      'Replaces any pending ask. The owner approves (extra days must be free; the total is re-priced) or declines.',
+  })
+  requestExtension(
+    @CurrentUser() user: User,
+    @Param('loanId', { schema: uuid }) id: string,
+    @Body({ schema: requestExtensionSchema }) body: RequestExtensionInput,
+  ) {
+    return this.loans.requestExtension(user, id, body);
+  }
+
+  @Post(':loanId/extension/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Owner approves the new due date' })
+  approveExtension(
+    @CurrentUser() user: User,
+    @Param('loanId', { schema: uuid }) id: string,
+  ) {
+    return this.loans.decideExtension(user, id, true);
+  }
+
+  @Post(':loanId/extension/decline')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Owner keeps the current due date' })
+  declineExtension(
+    @CurrentUser() user: User,
+    @Param('loanId', { schema: uuid }) id: string,
+    @Body({ schema: reasonSchema }) body: z.infer<typeof reasonSchema>,
+  ) {
+    return this.loans.decideExtension(user, id, false, body.reason);
   }
 
   @Post(':loanId/dispute')

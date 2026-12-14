@@ -436,6 +436,110 @@ describe('Rental loans, payments and reviews (e2e)', () => {
     });
   });
 
+  describe('extending the due date', () => {
+    const extend = (account: TestAccount, loanId: string, body: object) =>
+      act(account, loanId, 'extension', body);
+
+    it('borrower asks, lender approves: due date moves and the total is re-priced', async () => {
+      const listing = await createListing();
+      const loan = (
+        await requestLoan(borrower, listing, {
+          startsAt: at(1),
+          endsAt: at(2),
+        }).expect(201)
+      ).body.id;
+      await act(lender, loan, 'approve').expect(200);
+      await act(lender, loan, 'pickup').expect(200);
+      await http()
+        .post(`/api/v1/loans/${loan}/payments`)
+        .set('Authorization', lender.auth)
+        .send({ amountMinor: 30000 })
+        .expect(201);
+
+      await extend(lender, loan, { endsAt: at(4) }).expect(409);
+      await extend(borrower, loan, { endsAt: at(1.5) }).expect(400);
+      const asked = await extend(borrower, loan, {
+        endsAt: at(4),
+        note: 'Rain delayed the trip',
+      }).expect(200);
+      expect(asked.body.extensionRequest).toMatchObject({
+        note: 'Rain delayed the trip',
+      });
+      const lenderNote = await prisma.notification.findFirst({
+        where: { userId: lender.id, type: 'loan.extension_requested' },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(lenderNote).toBeTruthy();
+
+      await act(borrower, loan, 'extension/approve').expect(409);
+      const approved = await act(lender, loan, 'extension/approve').expect(200);
+      expect(approved.body).toMatchObject({
+        status: 'PICKED_UP',
+        extensionRequest: null,
+        totalMinor: 90000, // now 3 days
+        amountPaidMinor: 30000,
+        paymentStatus: 'PENDING',
+      });
+      expect(new Date(approved.body.endsAt).getTime()).toBe(
+        new Date(asked.body.extensionRequest.endsAt).getTime(),
+      );
+      // Nothing pending any more.
+      await act(lender, loan, 'extension/approve').expect(409);
+    });
+
+    it('declining keeps the due date; extra days must be free', async () => {
+      const listing = await createListing();
+      const first = (
+        await requestLoan(borrower, listing, {
+          startsAt: at(1),
+          endsAt: at(2),
+        }).expect(201)
+      ).body.id;
+      await act(lender, first, 'approve').expect(200);
+      const next = (
+        await requestLoan(borrower2, listing, {
+          startsAt: at(3),
+          endsAt: at(4),
+        }).expect(201)
+      ).body.id;
+      await act(lender, next, 'approve').expect(200);
+
+      const before = (
+        await extend(borrower, first, { endsAt: at(5) }).expect(200)
+      ).body.endsAt;
+      const busy = await act(lender, first, 'extension/approve').expect(409);
+      expect(busy.body.code).toBe('LISTING_UNAVAILABLE_FOR_DATES');
+
+      const declined = await act(lender, first, 'extension/decline', {
+        reason: 'Someone else has it next',
+      }).expect(200);
+      expect(declined.body).toMatchObject({
+        extensionRequest: null,
+        endsAt: before,
+      });
+      expect(declined.body.events.at(-1)).toMatchObject({
+        kind: 'extension_declined',
+        note: 'Someone else has it next',
+      });
+    });
+
+    it('approving an overdue loan puts it back to picked up', async () => {
+      const listing = await createListing();
+      const loan = (
+        await requestLoan(borrower, listing, {
+          startsAt: at(0.01),
+          endsAt: at(0.5),
+        }).expect(201)
+      ).body.id;
+      await act(lender, loan, 'approve').expect(200);
+      await act(lender, loan, 'pickup').expect(200);
+      await app.get(LoansService).markOverdue(new Date(Date.now() + DAY));
+      await extend(borrower, loan, { endsAt: at(2) }).expect(200);
+      const res = await act(lender, loan, 'extension/approve').expect(200);
+      expect(res.body.status).toBe('PICKED_UP');
+    });
+  });
+
   describe('payments (manual)', () => {
     it('records partial and full payments; only the lender can', async () => {
       const listing = await createListing();
@@ -644,6 +748,12 @@ describe('Rental loans, payments and reviews (e2e)', () => {
         .set('Authorization', moderator.auth)
         .expect(200);
       expect(queue.body.items.map((l: { id: string }) => l.id)).toContain(loan);
+      expect(
+        queue.body.items.find((l: { id: string }) => l.id === loan).dispute,
+      ).toMatchObject({
+        reason: 'Returned with a broken chuck',
+        raisedBy: { id: lender.id },
+      });
 
       await http()
         .post(`${base}/${loan}/resolve`)
@@ -664,6 +774,28 @@ describe('Rental loans, payments and reviews (e2e)', () => {
         where: { entityId: loan, action: 'loan.dispute_resolved' },
       });
       expect(audit).toMatchObject({ actorId: moderator.id, communityId });
+    });
+
+    it("doesn't let a moderator judge a dispute on their own loan", async () => {
+      const own = (
+        await http()
+          .post(`/api/v1/communities/${communityId}/listings`)
+          .set('Authorization', moderator.auth)
+          .send({ title: 'Ladder', categoryId, pricing: { type: 'FREE' } })
+          .expect(201)
+      ).body.id;
+      const loan = (await requestLoan(borrower, own).expect(201)).body.id;
+      await act(moderator, loan, 'approve').expect(200);
+      await act(moderator, loan, 'pickup').expect(200);
+      await act(borrower, loan, 'dispute', {
+        reason: 'It was missing a foot',
+      }).expect(200);
+      const res = await http()
+        .post(`/api/v1/communities/${communityId}/loans/${loan}/resolve`)
+        .set('Authorization', moderator.auth)
+        .send({ outcome: 'RETURNED', note: 'All fine' })
+        .expect(403);
+      expect(res.body.code).toBe('LOAN_OWN_DISPUTE');
     });
   });
 });

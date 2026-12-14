@@ -42,6 +42,19 @@ export const requestLoanSchema = z
 
 export type RequestLoanInput = z.infer<typeof requestLoanSchema>;
 
+/** Borrower asks to keep the item longer (new due date). */
+export const requestExtensionSchema = z
+  .strictObject({
+    endsAt: z.iso.datetime({ offset: true }),
+    note: z.string().trim().max(500).optional(),
+  })
+  .refine((v) => new Date(v.endsAt).getTime() > Date.now(), {
+    path: ['endsAt'],
+    message: 'Must be in the future',
+  });
+
+export type RequestExtensionInput = z.infer<typeof requestExtensionSchema>;
+
 export const availabilityQuerySchema = z.object({
   /** Defaults to now. */
   from: z.iso.datetime({ offset: true }).optional(),

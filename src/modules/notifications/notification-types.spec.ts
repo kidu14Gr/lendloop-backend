@@ -10,6 +10,7 @@ const sample = {
   postTitle: 'Need a big pot',
   communityName: 'Bole',
   dueAt: '2026-06-01T15:00:00Z',
+  requestedDueAt: '2026-06-03T15:00:00Z',
   messagePreview: 'Hi!',
   loanId: 'loan-1',
   postId: 'post-1',
@@ -42,6 +43,30 @@ describe('notification types', () => {
     expect(renderNotification('loan.return_due', sample, 'en').body).toContain(
       '18:00',
     );
+  });
+
+  // Links open pages of the web app (lendloop-frontend/src/app/[locale]/(app)).
+  it.each([
+    ['membership.applied', '/admin/members'],
+    ['membership.approved', '/rentals'],
+    ['membership.rejected', '/onboarding'],
+    ['loan.requested', '/loans/loan-1'],
+    ['share.response.created', '/share/post-1'],
+    ['share.post.expired', '/share/post-1'],
+    ['report.created', '/admin/reports'],
+    ['report.resolved', '/rentals'],
+    ['chat.message', '/messages/conv-1'],
+  ])('%s links to %s', (type, path) => {
+    expect(renderNotification(type, sample, 'en').path).toBe(path);
+  });
+
+  it('never links to a page the web app does not have', () => {
+    const webRoutes =
+      /^\/(rentals|share(\/[^/]+)?|loans(\/[^/]+)?|messages(\/[^/]+)?|onboarding|admin\/(members|reports|disputes)|notifications)$/;
+    for (const type of Object.keys(NOTIFICATION_TYPES)) {
+      const { path } = renderNotification(type, sample, 'en');
+      expect(path, type).toMatch(webRoutes);
+    }
   });
 
   it('falls back safely for unknown types', () => {

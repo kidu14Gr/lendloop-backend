@@ -29,7 +29,12 @@ import {
   nextLoanStatus,
   OCCUPYING_STATUSES,
 } from './loan-rules.js';
-import type { ListMyLoansQuery, RequestLoanInput } from './loans.schemas.js';
+import {
+  type ListMyLoansQuery,
+  MAX_LOAN_DAYS,
+  type RequestExtensionInput,
+  type RequestLoanInput,
+} from './loans.schemas.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A returned loan can be disputed for this long. */
@@ -43,6 +48,8 @@ const OPEN: LoanStatus[] = [
   'DISPUTED',
 ];
 const CLOSED: LoanStatus[] = ['REJECTED', 'CANCELLED', 'RETURNED'];
+/** While the item is (or is about to be) with the borrower, the due date can move. */
+const EXTENDABLE: LoanStatus[] = ['APPROVED', 'PICKED_UP', 'OVERDUE'];
 /** When the parties need each other's phone number to arrange pickup/return. */
 const CONTACT_VISIBLE: LoanStatus[] = [
   'APPROVED',
@@ -302,7 +309,16 @@ export class LoansService {
   ) {
     const rows = await this.prisma.loan.findMany({
       where: { communityId, ...(query.status && { status: query.status }) },
-      include: summaryInclude,
+      include: {
+        ...summaryInclude,
+        // The latest "problem reported" event: who raised it and why.
+        events: {
+          where: { toStatus: 'DISPUTED' },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          include: { actor: { select: { id: true, displayName: true } } },
+        },
+      },
       orderBy: { id: 'desc' },
       ...cursorArgs(query),
     });
@@ -310,7 +326,19 @@ export class LoansService {
     return {
       ...page,
       items: await Promise.all(
-        page.items.map((row) => this.toSummary(row, 'moderator')),
+        page.items.map(async (row) => {
+          const dispute = row.events[0];
+          return {
+            ...(await this.toSummary(row, 'moderator')),
+            dispute: dispute
+              ? {
+                  reason: dispute.note,
+                  raisedBy: dispute.actor,
+                  raisedAt: dispute.createdAt,
+                }
+              : null,
+          };
+        }),
       ),
     };
   }
@@ -464,6 +492,174 @@ export class LoansService {
     return this.get(user, loanId);
   }
 
+  // ── Extending the due date ─────────────────────────────────────
+
+  /** Borrower asks for a later due date; replaces any pending ask. */
+  async requestExtension(
+    user: User,
+    loanId: string,
+    input: RequestExtensionInput,
+  ) {
+    const { loan, role } = await this.access(user, loanId);
+    const endsAt = new Date(input.endsAt);
+    if (role !== 'borrower' || !EXTENDABLE.includes(loan.status)) {
+      throw this.extensionConflict(loan.status, role, 'request_extension');
+    }
+    if (endsAt <= loan.endsAt) {
+      throw this.validation('endsAt', 'Must be after the current due date');
+    }
+    if (endsAt.getTime() - loan.startsAt.getTime() > MAX_LOAN_DAYS * DAY_MS) {
+      throw this.validation('endsAt', `At most ${MAX_LOAN_DAYS} days in total`);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.loan.updateMany({
+        where: { id: loan.id, status: loan.status },
+        data: { extensionEndsAt: endsAt, extensionNote: input.note ?? null },
+      });
+      if (!count) throw this.extensionConflict(loan.status, role);
+      await tx.loanEvent.create({
+        data: {
+          loanId: loan.id,
+          fromStatus: loan.status,
+          toStatus: loan.status,
+          actorId: user.id,
+          kind: 'extension_requested',
+          extendedTo: endsAt,
+          note: input.note ?? null,
+        },
+      });
+    });
+    await this.notifyLoan(
+      loanId,
+      'loan.extension_requested',
+      [loan.lenderId],
+      user,
+      { requestedDueAt: endsAt.toISOString() },
+    );
+    return this.get(user, loanId);
+  }
+
+  /**
+   * Lender answers a pending extension. Approving checks the extra days are
+   * free, moves the due date, re-prices from the price snapshot and, for an
+   * overdue loan, puts it back to "picked up".
+   */
+  async decideExtension(
+    user: User,
+    loanId: string,
+    approve: boolean,
+    reason?: string,
+  ) {
+    const { loan, role } = await this.access(user, loanId);
+    const action = approve ? 'approve_extension' : 'decline_extension';
+    if (
+      role !== 'lender' ||
+      !EXTENDABLE.includes(loan.status) ||
+      !loan.extensionEndsAt
+    ) {
+      throw this.extensionConflict(loan.status, role, action);
+    }
+    const newEndsAt = loan.extensionEndsAt;
+    const now = new Date();
+
+    await this.prisma.$transaction(async (tx) => {
+      const data: Prisma.LoanUncheckedUpdateManyInput = {
+        extensionEndsAt: null,
+        extensionNote: null,
+      };
+      let toStatus = loan.status;
+      if (approve) {
+        if (newEndsAt <= now) {
+          throw new AppException(
+            ErrorCode.LISTING_UNAVAILABLE_FOR_DATES,
+            HttpStatus.CONFLICT,
+            { params: { reason: 'past', available: 0 } },
+          );
+        }
+        const listing = await this.lockListing(tx, loan.listingId);
+        if (!listing) throw this.notFound('Listing not found');
+        await this.assertCapacity(
+          tx,
+          listing,
+          loan.endsAt,
+          newEndsAt,
+          loan.quantity,
+          loan.id,
+        );
+        const { totalMinor } = quoteLoan({
+          ...loan,
+          depositMinor: null,
+          endsAt: newEndsAt,
+        });
+        if (totalMinor > MAX_TOTAL_MINOR) {
+          throw this.validation('endsAt', 'The total is too large');
+        }
+        const payments = await tx.payment.findMany({
+          where: { loanId: loan.id },
+          select: { status: true, amountMinor: true },
+        });
+        const paid = amountPaid(payments);
+        toStatus = loan.status === 'OVERDUE' ? 'PICKED_UP' : loan.status;
+        Object.assign(data, {
+          status: toStatus,
+          endsAt: newEndsAt,
+          totalMinor,
+          // A new due date deserves a new "return soon" reminder.
+          returnReminderSentAt: null,
+          paymentStatus:
+            loan.paymentStatus === 'WAIVED' || totalMinor === 0
+              ? loan.paymentStatus
+              : paid >= totalMinor
+                ? 'PAID'
+                : 'PENDING',
+        });
+      }
+      const { count } = await tx.loan.updateMany({
+        where: {
+          id: loan.id,
+          status: loan.status,
+          extensionEndsAt: newEndsAt,
+        },
+        data,
+      });
+      if (!count) throw this.extensionConflict(loan.status, role, action);
+      await tx.loanEvent.create({
+        data: {
+          loanId: loan.id,
+          fromStatus: loan.status,
+          toStatus,
+          actorId: user.id,
+          kind: approve ? 'extension_approved' : 'extension_declined',
+          extendedTo: newEndsAt,
+          note: reason ?? null,
+        },
+      });
+    });
+    await this.notifyLoan(
+      loanId,
+      approve ? 'loan.extension_approved' : 'loan.extension_declined',
+      [loan.borrowerId],
+      user,
+      { requestedDueAt: newEndsAt.toISOString() },
+    );
+    return this.get(user, loanId);
+  }
+
+  private extensionConflict(
+    status: LoanStatus,
+    role: string,
+    action = 'extend',
+  ): AppException {
+    return new AppException(
+      ErrorCode.LOAN_INVALID_TRANSITION,
+      HttpStatus.CONFLICT,
+      {
+        message: `A ${role} can't ${action} a ${status} loan`,
+        params: { action, status, role },
+      },
+    );
+  }
+
   /** A moderator closes a dispute (audited). */
   async resolve(
     user: User,
@@ -476,6 +672,12 @@ export class LoansService {
       where: { id: loanId, communityId },
     });
     if (!loan) throw this.notFound('Loan not found');
+    if (loan.borrowerId === user.id || loan.lenderId === user.id) {
+      // Another moderator has to judge it.
+      throw new AppException(ErrorCode.LOAN_OWN_DISPUTE, HttpStatus.FORBIDDEN, {
+        message: "You can't resolve a dispute on your own loan",
+      });
+    }
     const now = new Date();
 
     await this.prisma.$transaction(async (tx) => {
@@ -638,6 +840,7 @@ export class LoansService {
     type: NotificationTypeKey,
     recipients: string[],
     actor?: Pick<User, 'id' | 'displayName'>,
+    extra: Record<string, string> = {},
   ): Promise<void> {
     const loan = await this.prisma.loan.findUnique({
       where: { id: loanId },
@@ -659,6 +862,7 @@ export class LoansService {
         actorName: actor?.displayName,
         dueAt: loan.endsAt.toISOString(),
         timeZone: loan.community.timezone,
+        ...extra,
       },
       { exclude: actor?.id },
     );
@@ -820,6 +1024,10 @@ export class LoansService {
       pickedUpAt: row.pickedUpAt,
       returnedAt: row.returnedAt,
       cancelledAt: row.cancelledAt,
+      /** A pending ask to keep the item longer (lender approves or declines). */
+      extensionRequest: row.extensionEndsAt
+        ? { endsAt: row.extensionEndsAt, note: row.extensionNote }
+        : null,
       /** The other party's phone, once the loan is approved (to arrange pickup). */
       counterpartPhone:
         counterpart && CONTACT_VISIBLE.includes(row.status)
@@ -831,6 +1039,9 @@ export class LoansService {
         toStatus: e.toStatus,
         actor: e.actor,
         note: e.note,
+        /** null = status change; "extension_requested|approved|declined" otherwise. */
+        kind: e.kind,
+        extendedTo: e.extendedTo,
         createdAt: e.createdAt,
       })),
       reviews: {

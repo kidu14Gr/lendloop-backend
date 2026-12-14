@@ -18,6 +18,8 @@ export interface NotificationData {
   communityName?: string;
   /** ISO date (rendered in the recipient's language and the community time zone). */
   dueAt?: string;
+  /** ISO date the borrower asked to extend the loan to. */
+  requestedDueAt?: string;
   timeZone?: string;
   messagePreview?: string;
   loanId?: string;
@@ -63,14 +65,13 @@ function formatDate(
 }
 
 const loanPath = (d: NotificationData) => `/loans/${d.loanId ?? ''}`;
-const postPath = (d: NotificationData) =>
-  `/communities/${d.communityId ?? ''}/share/${d.postId ?? ''}`;
+const postPath = (d: NotificationData) => `/share/${d.postId ?? ''}`;
 
 export const NOTIFICATION_TYPES = {
   // ── Membership ──
   'membership.applied': {
     channels: { inApp: true, push: true, email: true },
-    path: (d) => `/communities/${d.communityId ?? ''}/admin/members`,
+    path: () => '/admin/members',
     text: {
       en: (d) => ({
         title: 'New membership request',
@@ -84,7 +85,7 @@ export const NOTIFICATION_TYPES = {
   },
   'membership.approved': {
     channels: { inApp: true, push: true, email: true },
-    path: (d) => `/communities/${d.communityId ?? ''}`,
+    path: () => '/rentals',
     text: {
       en: (d) => ({
         title: `Welcome to ${d.communityName}!`,
@@ -98,7 +99,7 @@ export const NOTIFICATION_TYPES = {
   },
   'membership.rejected': {
     channels: { inApp: true, push: true, email: true },
-    path: (d) => `/communities/${d.communityId ?? ''}`,
+    path: () => '/onboarding',
     text: {
       en: (d) => ({
         title: 'Membership request declined',
@@ -210,6 +211,48 @@ export const NOTIFICATION_TYPES = {
       }),
     },
   },
+  'loan.extension_requested': {
+    channels: { inApp: true, push: true, email: true },
+    path: loanPath,
+    text: {
+      en: (d) => ({
+        title: 'Extension requested',
+        body: `${d.actorName} wants to keep ${d.listingTitle} until ${formatDate(d.requestedDueAt, 'en', d.timeZone)}.`,
+      }),
+      am: (d) => ({
+        title: 'የጊዜ ማራዘሚያ ተጠይቋል',
+        body: `${d.actorName} ${d.listingTitle}ን እስከ ${formatDate(d.requestedDueAt, 'am', d.timeZone)} ማቆየት ይፈልጋሉ።`,
+      }),
+    },
+  },
+  'loan.extension_approved': {
+    channels: { inApp: true, push: true, email: true },
+    path: loanPath,
+    text: {
+      en: (d) => ({
+        title: 'Extension approved',
+        body: `You can keep ${d.listingTitle} until ${formatDate(d.requestedDueAt, 'en', d.timeZone)}.`,
+      }),
+      am: (d) => ({
+        title: 'ማራዘሚያው ጸድቋል',
+        body: `${d.listingTitle}ን እስከ ${formatDate(d.requestedDueAt, 'am', d.timeZone)} ማቆየት ይችላሉ።`,
+      }),
+    },
+  },
+  'loan.extension_declined': {
+    channels: { inApp: true, push: true, email: false },
+    path: loanPath,
+    text: {
+      en: (d) => ({
+        title: 'Extension declined',
+        body: `Please return ${d.listingTitle} by ${formatDate(d.dueAt, 'en', d.timeZone)}.`,
+      }),
+      am: (d) => ({
+        title: 'ማራዘሚያው ተቀባይነት አላገኘም',
+        body: `እባክዎ ${d.listingTitle}ን እስከ ${formatDate(d.dueAt, 'am', d.timeZone)} ይመልሱ።`,
+      }),
+    },
+  },
   'loan.request_expired': {
     channels: { inApp: true, push: false, email: false },
     path: loanPath,
@@ -314,8 +357,7 @@ export const NOTIFICATION_TYPES = {
   // ── Moderation ──
   'report.created': {
     channels: { inApp: true, push: true, email: false },
-    path: (d) =>
-      `/communities/${d.communityId ?? ''}/admin/reports/${d.reportId ?? ''}`,
+    path: () => '/admin/reports',
     text: {
       en: () => ({
         title: 'New report to review',
@@ -329,7 +371,7 @@ export const NOTIFICATION_TYPES = {
   },
   'report.resolved': {
     channels: { inApp: true, push: false, email: false },
-    path: (d) => `/communities/${d.communityId ?? ''}`,
+    path: () => '/rentals',
     text: {
       en: () => ({
         title: 'Your report was reviewed',

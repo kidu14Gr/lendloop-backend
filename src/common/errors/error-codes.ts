@@ -114,6 +114,8 @@ export const ErrorCode = {
   LOAN_DUPLICATE_REQUEST: 'LOAN_DUPLICATE_REQUEST',
   /** That action isn't allowed for your role in the loan's current status (params: action, status, role). */
   LOAN_INVALID_TRANSITION: 'LOAN_INVALID_TRANSITION',
+  /** Moderators can't resolve a dispute on a loan they're part of. */
+  LOAN_OWN_DISPUTE: 'LOAN_OWN_DISPUTE',
   /** The listing still has approved, active or disputed loans. */
   LISTING_HAS_ACTIVE_LOANS: 'LISTING_HAS_ACTIVE_LOANS',
   /** Payments can't be recorded for this loan now (params.reason: free | not_approved | closed). */
@@ -140,6 +142,8 @@ export const ErrorCode = {
   CANNOT_REPORT_SELF: 'CANNOT_REPORT_SELF',
   /** You already have an open report about this item. */
   REPORT_DUPLICATE: 'REPORT_DUPLICATE',
+  /** Moderators can't handle a report about their own content or account. */
+  REPORT_ABOUT_YOU: 'REPORT_ABOUT_YOU',
   /** The report is already closed, or the action doesn't apply (params: action, status). */
   REPORT_INVALID_TRANSITION: 'REPORT_INVALID_TRANSITION',
   /** The platform must keep at least one active super admin. */

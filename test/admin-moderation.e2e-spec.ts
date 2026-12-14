@@ -222,6 +222,29 @@ describe('Moderation and admin (e2e)', () => {
       });
     });
 
+    it("doesn't let a moderator handle a report about themselves", async () => {
+      const id = (
+        await report(reporter, {
+          targetType: 'USER',
+          targetId: moderator.id,
+          reason: 'INAPPROPRIATE',
+        }).expect(201)
+      ).body.id;
+      for (const action of ['review', 'dismiss']) {
+        const res = await http()
+          .post(`${reports()}/${id}/${action}`)
+          .set('Authorization', moderator.auth)
+          .send({})
+          .expect(403);
+        expect(res.body.code).toBe('REPORT_ABOUT_YOU');
+      }
+      await http()
+        .post(`${reports()}/${id}/dismiss`)
+        .set('Authorization', admin.auth)
+        .send({})
+        .expect(200);
+    });
+
     it('resolves with content removal, closing every report on the item', async () => {
       const queue = await http()
         .get(`${reports()}?targetType=LISTING`)

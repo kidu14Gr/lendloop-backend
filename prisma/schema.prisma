@@ -486,6 +486,9 @@ model Loan {
   cancelledAt          DateTime?      @map("cancelled_at") @db.Timestamptz(3)
   /// Set when the "return due soon" reminder was sent (sent once).
   returnReminderSentAt DateTime?      @map("return_reminder_sent_at") @db.Timestamptz(3)
+  /// Borrower asked to keep the item longer; the lender approves or declines.
+  extensionEndsAt      DateTime?      @map("extension_ends_at") @db.Timestamptz(3)
+  extensionNote        String?        @map("extension_note") @db.VarChar(500)
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -515,6 +518,10 @@ model LoanEvent {
   /// NULL = system (e.g. overdue job).
   actorId    String?     @map("actor_id") @db.Uuid
   note       String?     @db.VarChar(500)
+  /// NULL = a status change; otherwise e.g. "extension_requested" / "_approved" / "_declined".
+  kind       String?     @db.VarChar(32)
+  /// The due date an extension event is about.
+  extendedTo DateTime?   @map("extended_to") @db.Timestamptz(3)
   createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   loan  Loan  @relation(fields: [loanId], references: [id], onDelete: Cascade)
