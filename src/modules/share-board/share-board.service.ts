@@ -162,6 +162,12 @@ export class ShareBoardService {
         expiresAt: new Date(Date.now() + hours * HOUR_MS),
       },
     });
+    await this.notifications.announce(
+      communityId,
+      actor.userId,
+      'share.post.created',
+      { postId: post.id, postTitle: post.title, postType: post.type },
+    );
     return this.get(actor, communityId, post.id);
   }
 

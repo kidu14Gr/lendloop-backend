@@ -16,6 +16,7 @@ const sample = {
   postId: 'post-1',
   communityId: 'c-1',
   conversationId: 'conv-1',
+  listingId: 'listing-1',
 };
 
 describe('notification types', () => {
@@ -56,17 +57,29 @@ describe('notification types', () => {
     ['report.created', '/admin/reports'],
     ['report.resolved', '/rentals'],
     ['chat.message', '/messages/conv-1'],
+    ['listing.published', '/rentals/listing-1'],
+    ['share.post.created', '/share/post-1'],
   ])('%s links to %s', (type, path) => {
     expect(renderNotification(type, sample, 'en').path).toBe(path);
   });
 
   it('never links to a page the web app does not have', () => {
     const webRoutes =
-      /^\/(rentals|share(\/[^/]+)?|loans(\/[^/]+)?|messages(\/[^/]+)?|onboarding|admin\/(members|reports|disputes)|notifications)$/;
+      /^\/(rentals(\/[^/]+)?|share(\/[^/]+)?|loans(\/[^/]+)?|messages(\/[^/]+)?|onboarding|admin\/(members|reports|disputes)|notifications)$/;
     for (const type of Object.keys(NOTIFICATION_TYPES)) {
       const { path } = renderNotification(type, sample, 'en');
       expect(path, type).toMatch(webRoutes);
     }
+  });
+
+  it('groups chat messages from one person', () => {
+    expect(
+      renderNotification('chat.message', { ...sample, messageCount: '3' }, 'en')
+        .title,
+    ).toBe('3 new messages from Abebe');
+    expect(renderNotification('chat.message', sample, 'en').title).toBe(
+      'Abebe',
+    );
   });
 
   it('falls back safely for unknown types', () => {

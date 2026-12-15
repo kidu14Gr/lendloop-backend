@@ -2,8 +2,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { PrismaService } from '../src/infra/prisma/prisma.service.js';
 import { RealtimeService } from '../src/infra/realtime/realtime.service.js';
+import { RedisService } from '../src/infra/redis/redis.service.js';
 import { MaintenanceProcessor } from '../src/jobs/maintenance.processor.js';
 import { LoansService } from '../src/modules/loans/loans.service.js';
+import { NotificationDeliveryService } from '../src/modules/notifications/notification-delivery.service.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import { addMember, signUp, type TestAccount } from './utils/accounts.js';
 import { createTestApp } from './utils/create-test-app.js';
@@ -288,56 +290,149 @@ describe('Notifications and background jobs (e2e)', () => {
       ).toBe(0);
     });
 
-    it('pushes chat messages only when the recipient is not in the app', async () => {
-      const post = (
-        await http()
-          .post(`/api/v1/communities/${communityId}/share-posts`)
-          .set('Authorization', lender.auth)
-          .send({ type: 'NEED', title: 'Need a jebena' })
-          .expect(201)
-      ).body.id;
-      const conversation = (
-        await http()
-          .post(
-            `/api/v1/communities/${communityId}/share-posts/${post}/responses`,
-          )
-          .set('Authorization', borrower.auth)
-          .send({ message: 'I have one' })
-          .expect(201)
-      ).body.conversationId;
-      fakePush.reset();
-
-      const realtime = app.get(RealtimeService);
-      await realtime.markOnline(lender.id, 'test-connection');
-      await http()
-        .post(`/api/v1/conversations/${conversation}/messages`)
-        .set('Authorization', borrower.auth)
-        .send({ body: 'Come at 5' })
-        .expect(201);
-      expect(
-        fakePush.sent.filter((s) => s.message.data.type === 'chat.message'),
-      ).toEqual([]);
-
-      await realtime.markOffline(lender.id, 'test-connection');
-      await http()
-        .post(`/api/v1/conversations/${conversation}/messages`)
-        .set('Authorization', borrower.auth)
-        .send({ body: 'Still there?' })
-        .expect(201);
-      expect(
-        fakePush.sent.find((s) => s.message.data.type === 'chat.message')
-          ?.message,
-      ).toMatchObject({
-        title: 'Dawit',
-        body: 'Still there?',
-      });
-      // Chat messages don't add bell notifications (unread counts cover them).
-      const bell = await notificationsOf(lender);
-      expect(
-        bell.body.items.some(
+    describe('chat', () => {
+      let conversation: string;
+      const send = (from: TestAccount, body: string) =>
+        http()
+          .post(`/api/v1/conversations/${conversation}/messages`)
+          .set('Authorization', from.auth)
+          .send({ body })
+          .expect(201);
+      const chatPushes = () =>
+        fakePush.sent.filter((s) => s.message.data.type === 'chat.message');
+      const chatBell = async (account: TestAccount) =>
+        (await notificationsOf(account)).body.items.filter(
           (n: { type: string }) => n.type === 'chat.message',
-        ),
-      ).toBe(false);
+        );
+
+      beforeAll(async () => {
+        const post = (
+          await http()
+            .post(`/api/v1/communities/${communityId}/share-posts`)
+            .set('Authorization', lender.auth)
+            .send({ type: 'NEED', title: 'Need a jebena' })
+            .expect(201)
+        ).body.id;
+        conversation = (
+          await http()
+            .post(
+              `/api/v1/communities/${communityId}/share-posts/${post}/responses`,
+            )
+            .set('Authorization', borrower.auth)
+            .send({ message: 'I have one' })
+            .expect(201)
+        ).body.conversationId;
+        // The email cooldown lives in Redis, which outlives test runs.
+        await app
+          .get(RedisService)
+          .del(`notify:chat-email:${lender.id}:${conversation}`);
+      });
+
+      it('skips push while the recipient is in the app, and summarizes unread messages', async () => {
+        const realtime = app.get(RealtimeService);
+        await realtime.markOnline(lender.id, 'test-connection');
+        fakeEmail.sent.length = 0;
+        await send(borrower, 'Come at 5');
+        expect(chatPushes()).toEqual([]);
+        // Email still goes out if unread later (the queue waits 10 minutes);
+        // the lender reads Amharic and has 2 unread messages.
+        expect(fakeEmail.sent.map((m) => m.subject)).toEqual([
+          'ከDawit 2 አዲስ መልዕክቶች',
+        ]);
+
+        await realtime.markOffline(lender.id, 'test-connection');
+        fakeEmail.sent.length = 0;
+        await send(borrower, 'Still there?');
+        expect(chatPushes()[0]?.message).toMatchObject({
+          title: 'ከDawit 3 አዲስ መልዕክቶች',
+          body: 'Still there?',
+        });
+        // At most one email per conversation within the cooldown.
+        expect(fakeEmail.sent).toEqual([]);
+      });
+
+      it('groups chat messages into one bell item, cleared by reading the chat', async () => {
+        const items = await chatBell(lender);
+        expect(items).toHaveLength(1);
+        expect(items[0]).toMatchObject({
+          read: false,
+          data: { conversationId: conversation, messageCount: '2' },
+        });
+        const before = (
+          await http()
+            .get('/api/v1/notifications/unread-count')
+            .set('Authorization', lender.auth)
+        ).body.unread;
+        await http()
+          .post(`/api/v1/conversations/${conversation}/read`)
+          .set('Authorization', lender.auth)
+          .expect(200);
+        expect((await chatBell(lender))[0].read).toBe(true);
+        expect(
+          (
+            await http()
+              .get('/api/v1/notifications/unread-count')
+              .set('Authorization', lender.auth)
+          ).body.unread,
+        ).toBe(before - 1);
+      });
+
+      it('sends no push or email for a message read before delivery', async () => {
+        const res = await send(borrower, 'Read me quickly');
+        fakePush.reset();
+        fakeEmail.sent.length = 0;
+        await http()
+          .post(`/api/v1/conversations/${conversation}/read`)
+          .set('Authorization', lender.auth)
+          .expect(200);
+        // What the queue would run 5 seconds / 10 minutes later.
+        const result = await app.get(NotificationDeliveryService).deliver({
+          userId: lender.id,
+          type: 'chat.message',
+          data: {
+            conversationId: conversation,
+            messageId: res.body.id,
+            actorName: 'Dawit',
+          },
+          channels: ['push', 'email'],
+        });
+        expect(result).toEqual({ push: 0, email: false });
+        expect(chatPushes()).toEqual([]);
+        expect(fakeEmail.sent).toEqual([]);
+      });
+
+      it('reports sent, delivered and read for the ticks', async () => {
+        const view = () =>
+          http()
+            .get(`/api/v1/conversations/${conversation}`)
+            .set('Authorization', borrower.auth)
+            .expect(200);
+        const sent = await send(borrower, 'Tick test');
+        const sentAt = new Date(sent.body.createdAt).getTime();
+        let other = (await view()).body;
+        expect(new Date(other.otherLastReadAt).getTime()).toBeLessThan(sentAt);
+        expect(
+          other.otherLastDeliveredAt &&
+            new Date(other.otherLastDeliveredAt).getTime() >= sentAt,
+        ).toBeFalsy();
+
+        // The lender's app opens: delivered, not yet read.
+        await app.get(RealtimeService).connected(lender.id);
+        other = (await view()).body;
+        expect(
+          new Date(other.otherLastDeliveredAt).getTime(),
+        ).toBeGreaterThanOrEqual(sentAt);
+        expect(new Date(other.otherLastReadAt).getTime()).toBeLessThan(sentAt);
+
+        await http()
+          .post(`/api/v1/conversations/${conversation}/read`)
+          .set('Authorization', lender.auth)
+          .expect(200);
+        other = (await view()).body;
+        expect(
+          new Date(other.otherLastReadAt).getTime(),
+        ).toBeGreaterThanOrEqual(sentAt);
+      });
     });
 
     it('exposes the browser push key (null until VAPID keys are set)', async () => {
@@ -346,6 +441,110 @@ describe('Notifications and background jobs (e2e)', () => {
         .set('Authorization', borrower.auth)
         .expect(200);
       expect(res.body).toEqual({ publicKey: null });
+    });
+  });
+
+  describe('preferences', () => {
+    const prefs = (account: TestAccount) =>
+      http()
+        .get('/api/v1/me/notification-preferences')
+        .set('Authorization', account.auth)
+        .expect(200);
+    const change = (account: TestAccount, body: object) =>
+      http()
+        .patch('/api/v1/me/notification-preferences')
+        .set('Authorization', account.auth)
+        .send(body)
+        .expect(200);
+
+    it('shows defaults, with moderation settings only for staff', async () => {
+      const mine = (await prefs(borrower)).body;
+      expect(mine.channels).toEqual({ inApp: true, push: true, email: true });
+      expect(
+        mine.categories.find((c: { key: string }) => c.key === 'rentals'),
+      ).toEqual({
+        key: 'rentals',
+        enabled: { inApp: true, push: true, email: true },
+        available: { inApp: true, push: true, email: true },
+      });
+      expect(
+        mine.categories.some((c: { key: string }) => c.key === 'moderation'),
+      ).toBe(false);
+      expect(
+        (await prefs(admin)).body.categories.some(
+          (c: { key: string }) => c.key === 'moderation',
+        ),
+      ).toBe(true);
+    });
+
+    it('honours category and channel switches', async () => {
+      await change(lender, { categories: { rentals: { inApp: false } } });
+      const before = (await notificationsOf(lender)).body.items.length;
+      await requestLoan(await createListing('Ladder'));
+      expect((await notificationsOf(lender)).body.items.length).toBe(before);
+      // Push and email still went out.
+      expect(fakePush.sent.length).toBeGreaterThan(0);
+      expect(fakeEmail.sent.length).toBe(1);
+
+      fakePush.reset();
+      fakeEmail.sent.length = 0;
+      const res = await change(lender, {
+        channels: { push: false, email: false },
+        categories: { rentals: { inApp: true } },
+      });
+      expect(res.body.channels).toEqual({
+        inApp: true,
+        push: false,
+        email: false,
+      });
+      await requestLoan(await createListing('Tent'));
+      expect(fakePush.sent).toEqual([]);
+      expect(fakeEmail.sent).toEqual([]);
+      expect(
+        (await http().get('/api/v1/me').set('Authorization', lender.auth)).body
+          .emailNotifications,
+      ).toBe(false);
+      await change(lender, { channels: { push: true, email: true } });
+    });
+
+    it('announces new listings and share posts to neighbors who want them', async () => {
+      const typesOf = async (account: TestAccount) =>
+        (await notificationsOf(account)).body.items.map(
+          (n: { type: string }) => n.type,
+        );
+      const listing = await createListing('Pressure washer');
+      expect(await typesOf(borrower)).toContain('listing.published');
+      expect(await typesOf(lender)).not.toContain('listing.published');
+      // Off by default for push and email.
+      expect(
+        fakePush.sent.some((s) => s.message.data.type === 'listing.published'),
+      ).toBe(false);
+
+      await change(borrower, { categories: { community: { inApp: false } } });
+      const count = async (account: TestAccount) =>
+        (await typesOf(account)).filter(
+          (t: string) => t === 'share.post.created',
+        ).length;
+      const [borrowerBefore, adminBefore] = [
+        await count(borrower),
+        await count(admin),
+      ];
+      await http()
+        .post(`/api/v1/communities/${communityId}/share-posts`)
+        .set('Authorization', lender.auth)
+        .send({ type: 'OFFER', title: 'Spare chairs' })
+        .expect(201);
+      expect(await count(borrower)).toBe(borrowerBefore);
+      expect(await count(admin)).toBe(adminBefore + 1);
+      expect(listing).toBeTruthy();
+    });
+
+    it('rejects unknown categories', async () => {
+      await http()
+        .patch('/api/v1/me/notification-preferences')
+        .set('Authorization', lender.auth)
+        .send({ categories: { nope: { push: false } } })
+        .expect(400);
     });
   });
 

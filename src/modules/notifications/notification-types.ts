@@ -22,12 +22,17 @@ export interface NotificationData {
   requestedDueAt?: string;
   timeZone?: string;
   messagePreview?: string;
+  /** Unread messages in the conversation (chat notifications are grouped). */
+  messageCount?: string;
+  messageId?: string;
+  listingId?: string;
   loanId?: string;
   postId?: string;
   communityId?: string;
   conversationId?: string;
   membershipId?: string;
   reportId?: string;
+  postType?: string;
   [key: string]: string | undefined;
 }
 
@@ -384,19 +389,64 @@ export const NOTIFICATION_TYPES = {
     },
   },
 
-  // ── Chat (push only: unread counts already show in the app) ──
-  'chat.message': {
-    channels: { inApp: false, push: true, email: false },
-    path: (d) => `/messages/${d.conversationId ?? ''}`,
+  // ── New in the community ──
+  'listing.published': {
+    channels: { inApp: true, push: true, email: true },
+    path: (d) => `/rentals/${d.listingId ?? ''}`,
     text: {
       en: (d) => ({
-        title: d.actorName ?? 'New message',
-        body: d.messagePreview ?? '',
+        title: 'New for rent nearby',
+        body: `${d.actorName} listed "${d.listingTitle}".`,
       }),
       am: (d) => ({
-        title: d.actorName ?? 'አዲስ መልዕክት',
-        body: d.messagePreview ?? '',
+        title: 'በአካባቢዎ አዲስ የሚከራይ ዕቃ',
+        body: `${d.actorName} "${d.listingTitle}" አስገብተዋል።`,
       }),
+    },
+  },
+  'share.post.created': {
+    channels: { inApp: true, push: true, email: true },
+    path: postPath,
+    text: {
+      en: (d) => ({
+        title:
+          d.postType === 'OFFER'
+            ? 'A neighbor is offering something'
+            : 'A neighbor needs something',
+        body: `${d.actorName}: "${d.postTitle}"`,
+      }),
+      am: (d) => ({
+        title: d.postType === 'OFFER' ? 'ጎረቤት ዕቃ እያቀረቡ ነው' : 'ጎረቤት ዕቃ ይፈልጋሉ',
+        body: `${d.actorName}: "${d.postTitle}"`,
+      }),
+    },
+  },
+
+  // ── Chat (grouped: one bell item per conversation until it's read) ──
+  'chat.message': {
+    channels: { inApp: true, push: true, email: true },
+    path: (d) => `/messages/${d.conversationId ?? ''}`,
+    text: {
+      en: (d) => {
+        const count = Number(d.messageCount ?? 1);
+        return {
+          title:
+            count > 1
+              ? `${count} new messages from ${d.actorName}`
+              : (d.actorName ?? 'New message'),
+          body: d.messagePreview ?? '',
+        };
+      },
+      am: (d) => {
+        const count = Number(d.messageCount ?? 1);
+        return {
+          title:
+            count > 1
+              ? `ከ${d.actorName} ${count} አዲስ መልዕክቶች`
+              : (d.actorName ?? 'አዲስ መልዕክት'),
+          body: d.messagePreview ?? '',
+        };
+      },
     },
   },
 } satisfies Record<string, NotificationType>;

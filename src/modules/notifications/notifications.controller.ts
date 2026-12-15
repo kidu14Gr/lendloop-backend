@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -20,6 +21,8 @@ import {
   type RegisterDeviceInput,
   registerDeviceSchema,
   unregisterDeviceSchema,
+  type UpdatePreferencesInput,
+  updatePreferencesSchema,
 } from './notifications.schemas.js';
 import { NotificationsService } from './notifications.service.js';
 
@@ -67,6 +70,29 @@ export class NotificationsController {
     @Param('notificationId', { schema: z.uuid() }) id: string,
   ) {
     return this.notifications.markRead(user, id);
+  }
+
+  @Get('me/notification-preferences')
+  @ApiOperation({
+    summary: 'My notification settings',
+    description:
+      'Master switches per channel (inApp, push, email) and, per category, a switch per channel. `available` says which channels a category can use at all.',
+  })
+  preferences(@CurrentUser() user: User) {
+    return this.notifications.preferences(user);
+  }
+
+  @Patch('me/notification-preferences')
+  @ApiOperation({
+    summary: 'Change notification settings',
+    description:
+      'Send only what changes, e.g. { channels: { push: false } } or { categories: { rentals: { email: false } } }. Returns the full settings.',
+  })
+  updatePreferences(
+    @CurrentUser() user: User,
+    @Body({ schema: updatePreferencesSchema }) body: UpdatePreferencesInput,
+  ) {
+    return this.notifications.updatePreferences(user, body);
   }
 
   @Get('notifications/web-push/public-key')

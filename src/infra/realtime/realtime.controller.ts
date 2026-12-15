@@ -19,7 +19,7 @@ export class RealtimeController {
   @ApiOperation({
     summary: 'Live event stream (Server-Sent Events)',
     description:
-      'Keep one open per signed-in app. Events: `message.created`, `message.deleted`, `conversation.read`, `conversation.created`, plus `ping` every 25 s. ' +
+      'Keep one open per signed-in app. Events: `message.created`, `message.deleted`, `conversation.read`, `conversation.delivered`, `conversation.created`, `notification.created`, `notifications.read`, plus `ping` every 25 s. ' +
       'Send the access token in the Authorization header (the web app reads the stream with fetch; Expo: react-native-sse). Reconnect with a fresh token when it closes.',
   })
   stream(@CurrentUser() user: User): Observable<MessageEvent> {
@@ -37,6 +37,7 @@ export class RealtimeController {
           if (closed) void off();
           else unsubscribe = off;
           subscriber.next({ type: 'ready', data: { userId: user.id } });
+          void this.realtime.connected(user.id);
         })
         .catch((error: unknown) => subscriber.error(error));
 

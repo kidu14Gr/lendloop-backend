@@ -10,6 +10,7 @@ import {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { ObjectStorage } from '../../infra/storage/object-storage.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CategoriesService } from '../catalog/categories.service.js';
@@ -97,6 +98,7 @@ export class ListingsService {
     private readonly storage: ObjectStorage,
     private readonly categories: CategoriesService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Read ───────────────────────────────────────────────────────
@@ -227,6 +229,7 @@ export class ListingsService {
         ),
       },
     });
+    if (listing.status === 'ACTIVE') await this.announce(listing);
     return this.get(actor, communityId, listing.id);
   }
 
@@ -295,7 +298,25 @@ export class ListingsService {
         );
       }
     });
+    // First time live (published from a draft): tell the neighbors.
+    if (isOwner && listing.status === 'DRAFT' && input.status === 'ACTIVE') {
+      await this.announce({ ...listing, title: input.title ?? listing.title });
+    }
     return this.get(actor, communityId, id);
+  }
+
+  private announce(listing: {
+    id: string;
+    communityId: string;
+    ownerId: string;
+    title: string;
+  }): Promise<void> {
+    return this.notifications.announce(
+      listing.communityId,
+      listing.ownerId,
+      'listing.published',
+      { listingId: listing.id, listingTitle: listing.title },
+    );
   }
 
   /** Soft delete (loans and reviews keep pointing at it). Owner or moderator. */

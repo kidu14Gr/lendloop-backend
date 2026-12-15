@@ -27,6 +27,7 @@ export class RealtimeService implements OnModuleDestroy {
   private readonly logger = new Logger(RealtimeService.name);
   private subscriber?: Redis;
   private readonly listeners = new Map<string, Set<Listener>>();
+  private readonly connectHooks: ((userId: string) => Promise<void>)[] = [];
 
   constructor(private readonly redis: RedisService) {}
 
@@ -68,6 +69,24 @@ export class RealtimeService implements OnModuleDestroy {
         await subscriber.unsubscribe(channel).catch(() => undefined);
       }
     };
+  }
+
+  /** Runs `hook` whenever one of a user's apps opens its event stream. */
+  onConnect(hook: (userId: string) => Promise<void>): void {
+    this.connectHooks.push(hook);
+  }
+
+  /** Called by the stream endpoint once a stream is live. Never throws. */
+  async connected(userId: string): Promise<void> {
+    await Promise.all(
+      this.connectHooks.map((hook) =>
+        hook(userId).catch((error: unknown) =>
+          this.logger.warn('Realtime connect hook failed', {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        ),
+      ),
+    );
   }
 
   // ── Presence: is the user looking at the app right now? ──

@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, type OnModuleInit } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import {
@@ -66,13 +66,18 @@ export function toMessageView(m: Message) {
  * (Server-Sent Events at GET /events).
  */
 @Injectable()
-export class ChatService {
+export class ChatService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
     private readonly loans: LoansService,
     private readonly notifications: NotificationsService,
   ) {}
+
+  onModuleInit(): void {
+    // An app that opens its live stream has received everything sent so far.
+    this.realtime.onConnect((userId) => this.markDelivered(userId));
+  }
 
   // ── Creating conversations ─────────────────────────────────────
 
@@ -161,6 +166,7 @@ export class ChatService {
   /** Inbox: most recent activity first, with unread counts. */
   async listMine(user: User, query: { limit: number; cursor?: string }) {
     const cursor = query.cursor ? parseCursor(query.cursor) : null;
+    if (!cursor) await this.markDelivered(user.id);
     const rows = await this.prisma.conversation.findMany({
       where: {
         participants: { some: { userId: user.id } },
@@ -206,6 +212,7 @@ export class ChatService {
     query: { limit: number; before?: string },
   ) {
     await this.assertParticipant(user.id, conversationId);
+    if (!query.before) await this.markDelivered(user.id, conversationId);
     const rows = await this.prisma.message.findMany({
       where: { conversationId },
       orderBy: { id: 'desc' },
@@ -247,26 +254,42 @@ export class ChatService {
       });
       await tx.conversationParticipant.update({
         where: { conversationId_userId: { conversationId, userId: user.id } },
-        data: { lastReadAt: created.createdAt },
+        data: {
+          lastReadAt: created.createdAt,
+          lastDeliveredAt: created.createdAt,
+        },
       });
       return created;
     });
     const view = toMessageView(message);
-    // Push only (skipped automatically while the recipient has the app open).
+    await this.realtime.publish(participants, {
+      type: 'message.created',
+      data: view,
+    });
+    // Recipients with the app open get it right away: "delivered".
+    const others = participants.filter((id) => id !== user.id);
+    const online = (
+      await Promise.all(
+        others.map(async (id) =>
+          (await this.realtime.isOnline(id)) ? id : null,
+        ),
+      )
+    ).filter((id): id is string => id !== null);
+    await Promise.all(
+      online.map((id) => this.markDelivered(id, conversationId)),
+    );
+    // In-app now; push and email later, only if still unread.
     await this.notifications.notify(
       participants,
       'chat.message',
       {
         conversationId,
+        messageId: message.id,
         actorName: user.displayName,
         messagePreview: body.length > 120 ? `${body.slice(0, 117)}…` : body,
       },
       { exclude: user.id },
     );
-    await this.realtime.publish(participants, {
-      type: 'message.created',
-      data: view,
-    });
     return view;
   }
 
@@ -276,7 +299,7 @@ export class ChatService {
     const lastReadAt = new Date();
     await this.prisma.conversationParticipant.update({
       where: { conversationId_userId: { conversationId, userId: user.id } },
-      data: { lastReadAt },
+      data: { lastReadAt, lastDeliveredAt: lastReadAt },
     });
     await this.realtime.publish(participants, {
       type: 'conversation.read',
@@ -286,6 +309,7 @@ export class ChatService {
         lastReadAt: lastReadAt.toISOString(),
       },
     });
+    await this.notifications.markConversationRead(user.id, conversationId);
     return { conversationId, lastReadAt };
   }
 
@@ -314,6 +338,48 @@ export class ChatService {
       type: 'message.deleted',
       data: { conversationId, messageId },
     });
+  }
+
+  /**
+   * Records that the user's app received the messages so far (in one
+   * conversation, or all of them) and tells the senders: "delivered" ticks.
+   */
+  async markDelivered(userId: string, conversationId?: string): Promise<void> {
+    const now = new Date();
+    // Conversations with messages from others newer than the last delivery.
+    const pending = await this.prisma.$queryRaw<{ conversation_id: string }[]>`
+      SELECT p."conversation_id"
+      FROM "conversation_participants" p
+      WHERE p."user_id" = ${userId}::uuid
+        ${conversationId ? Prisma.sql`AND p."conversation_id" = ${conversationId}::uuid` : Prisma.empty}
+        AND EXISTS (
+          SELECT 1 FROM "messages" m
+          WHERE m."conversation_id" = p."conversation_id"
+            AND m."sender_id" <> ${userId}::uuid
+            AND (p."last_delivered_at" IS NULL OR m."created_at" > p."last_delivered_at")
+        )`;
+    if (!pending.length) return;
+    const ids = pending.map((p) => p.conversation_id);
+    await this.prisma.conversationParticipant.updateMany({
+      where: { userId, conversationId: { in: ids } },
+      data: { lastDeliveredAt: now },
+    });
+    const others = await this.prisma.conversationParticipant.findMany({
+      where: { conversationId: { in: ids }, userId: { not: userId } },
+      select: { conversationId: true, userId: true },
+    });
+    await Promise.all(
+      others.map((o) =>
+        this.realtime.publish([o.userId], {
+          type: 'conversation.delivered',
+          data: {
+            conversationId: o.conversationId,
+            userId,
+            lastDeliveredAt: now.toISOString(),
+          },
+        }),
+      ),
+    );
   }
 
   // ── Helpers ────────────────────────────────────────────────────
@@ -370,6 +436,8 @@ export class ChatService {
       otherParticipant: other?.user ?? null,
       /** When the other person last read the conversation (for "seen" ticks). */
       otherLastReadAt: other?.lastReadAt ?? null,
+      /** When the other person's app last received messages ("delivered" ticks). */
+      otherLastDeliveredAt: other?.lastDeliveredAt ?? null,
       lastMessage: last ? toMessageView(last) : null,
       lastMessageAt: row.lastMessageAt,
       unreadCount: unread,

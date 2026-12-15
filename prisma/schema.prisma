@@ -231,8 +231,12 @@ model User {
   bio                String?      @db.VarChar(500)
   /// Preferred UI / notification language (header toggle).
   locale             Locale       @default(en)
-  /// Receive notification emails (in-app and push are controlled per device).
+  /// Master switch for notification emails (also shown as the "Email" channel switch).
   emailNotifications Boolean      @default(true) @map("email_notifications")
+  /// Per-channel and per-category notification choices; missing keys use the
+  /// defaults in notification-preferences.ts. Shape:
+  /// { channels?: { inApp?, push? }, categories?: { [key]: { inApp?, push?, email? } } }
+  notificationPrefs  Json         @default("{}") @map("notification_prefs")
   platformRole       PlatformRole @default(USER) @map("platform_role")
   status             UserStatus   @default(ACTIVE)
   lastSeenAt         DateTime?    @map("last_seen_at") @db.Timestamptz(3)
@@ -657,10 +661,12 @@ model Conversation {
 }
 
 model ConversationParticipant {
-  conversationId String    @map("conversation_id") @db.Uuid
-  userId         String    @map("user_id") @db.Uuid
-  lastReadAt     DateTime? @map("last_read_at") @db.Timestamptz(3)
-  joinedAt       DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
+  conversationId  String    @map("conversation_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  lastReadAt      DateTime? @map("last_read_at") @db.Timestamptz(3)
+  /// Messages up to this time reached one of the user's apps (the "delivered" tick).
+  lastDeliveredAt DateTime? @map("last_delivered_at") @db.Timestamptz(3)
+  joinedAt        DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id])
